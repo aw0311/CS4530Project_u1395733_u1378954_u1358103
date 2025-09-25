@@ -1,5 +1,10 @@
 package com.example.drawingapplication.model
 
-class Pen () {
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 
-}
+data class Pen (
+    val color: Color,
+    val size: Float,
+    val shape: StrokeCap
+)
