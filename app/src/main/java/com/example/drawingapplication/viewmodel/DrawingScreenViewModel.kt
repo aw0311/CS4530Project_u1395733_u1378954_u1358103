@@ -1,10 +1,12 @@
 package com.example.drawingapplication.viewmodel
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.lifecycle.ViewModel
 import com.example.drawingapplication.model.BrushType
 import com.example.drawingapplication.model.Pen
+import com.example.drawingapplication.model.Stroke
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,6 +14,11 @@ import kotlinx.coroutines.flow.asStateFlow
 class DrawingScreenViewModel : ViewModel() {
     private val _pen = MutableStateFlow(Pen(Color(0xFF000000), 10f, BrushType.LINE))
     val pen: StateFlow<Pen> = _pen.asStateFlow()
+
+    private val _strokes = MutableStateFlow<List<Stroke>>(emptyList())
+    val strokes: StateFlow<List<Stroke>> = _strokes.asStateFlow()
+
+    private val _currentStroke = MutableStateFlow(Stroke(emptyList(), pen.value))
 
     fun setSize(newSize: Float) {
         _pen.value = _pen.value.copy(size = newSize)
@@ -25,8 +32,22 @@ class DrawingScreenViewModel : ViewModel() {
         _pen.value = _pen.value.copy(shape = newShape)
     }
 
+    fun startDrag(offset: Offset){
+        _currentStroke.value = Stroke(listOf(offset), pen.value)
+        _strokes.value += _currentStroke.value
+    }
 
+    fun onDrag(change: PointerInputChange){
+        _currentStroke.value.let { stroke ->
+            val updated = stroke.copy(points = stroke.points + change.position)
+            _currentStroke.value = updated
+            _strokes.value = _strokes.value.dropLast(1) + updated
+        }
+    }
 
+    fun endDrag(){
+        _currentStroke.value = Stroke(emptyList(), pen.value)
+    }
 
 }
 
