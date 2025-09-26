@@ -1,10 +1,13 @@
 package com.example.drawingapplication.model
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
+
+enum class BrushType {
+    LINE, CIRCLE, RECTANGLE
+}
 
 data class Pen (
     val color: Color,
     val size: Float,
-    val shape: StrokeCap
+    val shape: BrushType
 )
