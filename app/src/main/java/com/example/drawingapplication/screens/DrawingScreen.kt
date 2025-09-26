@@ -1,71 +1,86 @@
 package com.example.drawingapplication.screens
 
-import androidx.compose.ui.graphics.Path
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.Color
-
-
-
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import com.example.drawingapplication.model.BrushType
 import com.example.drawingapplication.viewmodel.DrawingScreenViewModel
 
+
 @Composable
+fun DrawingScreen(viewModel: DrawingScreenViewModel) {
+    DrawingCanvas(viewModel = viewModel)
+}
 
-fun DrawingScreen(
-                  viewModel: DrawingScreenViewModel,
-                  modifier: Modifier = Modifier
-) {
+@Composable
+fun DrawingCanvas(viewModel: DrawingScreenViewModel) {
+    var strokes by remember { mutableStateOf(listOf<List<Offset>>()) }
+    var currentStroke by remember { mutableStateOf<List<Offset>>(emptyList()) }
+
     val pen by viewModel.pen.collectAsState()
+    val brushType = pen.shape
 
-    var path by remember { mutableStateOf(Path()) }
-
-    Box(
-        modifier = modifier
+    Canvas(
+        modifier = Modifier
+            .fillMaxSize()
             .aspectRatio(1f)
-            .padding(18.dp)
-            .border(5.dp, Color(0xFF000000))
-
-
+            .padding(5.dp)
+            .border(2.dp, Color.Black)
+            .background(Color.White)
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDragStart = { offset ->
-                        path = Path().apply {
-                            moveTo(offset.x, offset.y)
-                        }
+                        currentStroke = listOf(offset)
+                        strokes = strokes + listOf(currentStroke)
                     },
-                    onDrag = { _, offsetChange ->
-                        path = Path().apply {
-                            addPath(path)
-                            relativeLineTo(offsetChange.x, offsetChange.y)
-                        }
-                    }
+                    onDrag = { change, _ ->
+                        change.consume()
+                        currentStroke = currentStroke + change.position
+                        strokes = strokes.dropLast(1) + listOf(currentStroke)
+                    },
+                    onDragEnd = { currentStroke = emptyList() }
                 )
             }
-
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawPath(
-                path = path,
-                color = pen.color,
-                style = Stroke(
-                    width = pen.size,
-                    cap = pen.shape,
-                    join = StrokeJoin.Round
-                )
-            )
+        strokes.forEach { stroke ->
+            when (brushType) {
+                BrushType.LINE -> {
+                    for (i in 0 until stroke.size - 1) {
+                        drawLine(pen.color, stroke[i], stroke[i + 1], strokeWidth = pen.size)
+                    }
+                }
+                BrushType.CIRCLE -> {
+                    stroke.forEach { point ->
+                        drawCircle(pen.color, radius = pen.size, center = point)
+                    }
+                }
+                BrushType.RECTANGLE -> {
+                    stroke.forEach { point ->
+                        drawRect(
+                            pen.color,
+                            topLeft = Offset(point.x - 8f, point.y - 8f),
+                            size = Size(pen.size, pen.size)
+                        )
+                    }
+                }
+            }
         }
     }
 }
-
 
