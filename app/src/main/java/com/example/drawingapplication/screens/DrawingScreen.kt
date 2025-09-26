@@ -14,8 +14,12 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -25,7 +29,16 @@ import com.example.drawingapplication.viewmodel.DrawingScreenViewModel
 
 @Composable
 fun DrawingScreen(viewModel: DrawingScreenViewModel) {
-    DrawingCanvas(viewModel = viewModel)
+    Column {
+        DrawingCanvas(viewModel = viewModel)
+        Row {
+            Button(onClick = { viewModel.setColor(Color.Red) }) { Text("Red") }
+            Button(onClick = { viewModel.setColor(Color.Blue) }) { Text("Blue") }
+            Button(onClick = { viewModel.setShape(BrushType.LINE) }) { Text("Line") }
+            Button(onClick = { viewModel.setShape(BrushType.CIRCLE) }) { Text("Circle") }
+            Button(onClick = { viewModel.setShape(BrushType.RECTANGLE) }) { Text("Rect") }
+        }
+    }
 }
 
 @Composable
@@ -38,7 +51,6 @@ fun DrawingCanvas(viewModel: DrawingScreenViewModel) {
 
     Canvas(
         modifier = Modifier
-            .fillMaxSize()
             .aspectRatio(1f)
             .padding(5.dp)
             .border(2.dp, Color.Black)
