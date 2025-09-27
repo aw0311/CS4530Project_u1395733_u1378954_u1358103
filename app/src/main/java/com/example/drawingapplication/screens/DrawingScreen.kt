@@ -18,26 +18,57 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.testTag
 import com.example.drawingapplication.model.BrushType
 import com.example.drawingapplication.viewmodel.DrawingScreenViewModel
+import com.github.skydoves.colorpicker.compose.ColorEnvelope
+import com.github.skydoves.colorpicker.compose.HsvColorPicker
+import com.github.skydoves.colorpicker.compose.rememberColorPickerController
 
 @Composable
 fun DrawingScreen(viewModel: DrawingScreenViewModel) {
+    var showColorPicker by remember { mutableStateOf(false) }
+
     Column {
         DrawingCanvas(viewModel = viewModel)
+        Text(
+            text = "Pen color:",
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(start = 8.dp, top = 8.dp)
+        )
         Row {
-            Button(onClick = { viewModel.setColor(Color.Red) }) { Text("Red") }
-            Button(onClick = { viewModel.setColor(Color.Blue) }) { Text("Blue") }
-            Button(onClick = { viewModel.setColor(Color.Black) }) { Text("Black") }
+            Button(
+                onClick = { showColorPicker = true },
+                modifier = Modifier.testTag("ColorPickerButton")
+            ) { Text("Pick Color") }
         }
+        if (showColorPicker) {
+            ColorPickerDialog(
+                viewModel = viewModel,
+                onDismiss = { showColorPicker = false }
+            )
+        }
+        Text(
+            text = "Pen shape:",
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(start = 8.dp, top = 8.dp)
+        )
         Row{
             Button(onClick = { viewModel.setShape(BrushType.LINE) }) { Text("Line") }
             Button(onClick = { viewModel.setShape(BrushType.CIRCLE) }) { Text("Circle") }
@@ -95,6 +126,7 @@ fun DrawingCanvas(viewModel: DrawingScreenViewModel) {
             .aspectRatio(1f)
             .padding(5.dp)
             .border(2.dp, Color.Black)
+            .clipToBounds()
             .background(Color.White)
             .pointerInput(Unit) {
                 detectDragGestures(
@@ -133,5 +165,31 @@ fun DrawingCanvas(viewModel: DrawingScreenViewModel) {
             }
         }
     }
+}
+
+
+@Composable
+fun ColorPickerDialog(viewModel: DrawingScreenViewModel, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("OK")
+            }
+        },
+        text = {
+            val controller = rememberColorPickerController()
+            HsvColorPicker(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(300.dp)
+                    .padding(10.dp),
+                controller = controller,
+                onColorChanged = { envelope: ColorEnvelope ->
+                    viewModel.setColor(envelope.color)
+                }
+            )
+        }
+    )
 }
 
