@@ -1,5 +1,6 @@
 package com.example.drawingapplication
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import com.example.drawingapplication.model.BrushType
 import androidx.compose.ui.test.assertIsDisplayed
@@ -30,6 +31,7 @@ class ExampleInstrumentedTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
+    val viewModel = DrawingScreenViewModel()
 
     @Test
     fun useAppContext() {
@@ -39,34 +41,25 @@ class ExampleInstrumentedTest {
     }
 
     @Test
-    fun testPenColorTextDisplayed() {
+    fun testPenColorShows() {
         composeTestRule.setContent {
-            DrawingScreen(viewModel = DrawingScreenViewModel())
+            DrawingScreen(viewModel = viewModel)
         }
 
         composeTestRule.onNodeWithText("Pen color:").assertIsDisplayed()
     }
 
     @Test
-    fun testPenShapeTextDisplayed() {
+    fun testPenShapeShows() {
         composeTestRule.setContent {
-            DrawingScreen(viewModel = DrawingScreenViewModel())
+            DrawingScreen(viewModel = viewModel)
         }
 
         composeTestRule.onNodeWithText("Pen shape:").assertIsDisplayed()
     }
 
-//    @Test
-//    fun testRedButtonTextDisplayed() {
-//        composeTestRule.setContent {
-//            DrawingScreen(viewModel = DrawingScreenViewModel())
-//        }
-//
-//        composeTestRule.onNodeWithText("Red").assertIsDisplayed()
-//    }
-
     @Test
-    fun testSplashScreenCreditsTextDisplayed() {
+    fun testSplashScreenOpens() {
         composeTestRule.setContent {
             SplashScreen(onSplashFinished = {})
         }
@@ -75,12 +68,73 @@ class ExampleInstrumentedTest {
     }
 
     @Test
-    fun testSizeDropdownItemDisplayed() {
+    fun testSizeDropdownOpens() {
         composeTestRule.setContent {
-            DrawingScreen(viewModel = DrawingScreenViewModel())
+            DrawingScreen(viewModel = viewModel)
         }
 
         composeTestRule.onNodeWithText("Size").performClick()
         composeTestRule.onNodeWithText("10").assertIsDisplayed()
+    }
+
+    @Test
+    fun testColorPickerOpens() {
+        composeTestRule.setContent {
+            DrawingScreen(viewModel = viewModel)
+        }
+
+        composeTestRule.onNodeWithTag("ColorPickerButton").performClick()
+        composeTestRule.onNodeWithText("OK").assertIsDisplayed()
+    }
+
+    @Test
+    fun testBrushChanges() {
+        composeTestRule.setContent {
+            DrawingScreen(viewModel = viewModel)
+        }
+
+        composeTestRule.onNodeWithText("Brush").performClick()
+        composeTestRule.onNodeWithText("Circle").performClick()
+        assertEquals(BrushType.CIRCLE, viewModel.pen.value.shape)
+    }
+
+    @Test
+    fun testSizeDropdownUpdatesPenSize() {
+        composeTestRule.setContent {
+            DrawingScreen(viewModel = viewModel)
+        }
+
+        composeTestRule.onNodeWithText("Size").performClick()
+        composeTestRule.onNodeWithText("25").performClick()
+        assertEquals(25f, viewModel.pen.value.size)
+    }
+
+    @Test
+    fun testStroke1() {
+        val initialOffset = Offset(50f, 50f)
+        viewModel.startDrag(initialOffset)
+
+        assertEquals(listOf(initialOffset), viewModel.strokes.value.first().points)
+    }
+
+    @Test
+    fun testStroke2() {
+        val initialOffset = Offset(50f, 50f)
+        viewModel.startDrag(initialOffset)
+        viewModel.endDrag()
+
+        assertEquals(listOf(initialOffset), viewModel.strokes.value.last().points)
+    }
+
+    @Test
+    fun testPenData() {
+        viewModel.setColor(Color.Red)
+        assertEquals(Color.Red, viewModel.pen.value.color)
+
+        viewModel.setSize(20f)
+        assertEquals(20f, viewModel.pen.value.size)
+
+        viewModel.setShape(BrushType.RECTANGLE)
+        assertEquals(BrushType.RECTANGLE, viewModel.pen.value.shape)
     }
 }

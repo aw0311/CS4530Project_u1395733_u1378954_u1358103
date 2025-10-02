@@ -1,6 +1,5 @@
 package com.example.drawingapplication.screens
 
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,12 +20,11 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.paddingFrom
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -70,45 +68,74 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel) {
             modifier = Modifier.padding(start = 8.dp, top = 8.dp)
         )
         Row{
-            Button(onClick = { viewModel.setShape(BrushType.LINE) }) { Text("Line") }
-            Button(onClick = { viewModel.setShape(BrushType.CIRCLE) }) { Text("Circle") }
-            Button(onClick = { viewModel.setShape(BrushType.RECTANGLE) }) { Text("Rect") }
-
             var expanded by remember { mutableStateOf(false) }
             Box {
                 Button(onClick = { expanded = true }) {
-                    Text("Size")
+                    Text("Brush")
                 }
                 DropdownMenu(
                     expanded = expanded,
                     onDismissRequest = { expanded = false }
                 ) {
                     DropdownMenuItem(
+                        text = { Text("Line") },
+                        onClick = {
+                            viewModel.setShape(BrushType.LINE)
+                            expanded = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Circle") },
+                        onClick = {
+                            viewModel.setShape(BrushType.CIRCLE)
+                            expanded = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Rect") },
+                        onClick = {
+                            viewModel.setShape(BrushType.RECTANGLE)
+                            expanded = false
+                        }
+                    )
+                }
+            }
+
+            var expanded2 by remember { mutableStateOf(false) }
+            Box {
+                Button(onClick = { expanded2 = true }) {
+                    Text("Size")
+                }
+                DropdownMenu(
+                    expanded = expanded2,
+                    onDismissRequest = { expanded2 = false }
+                ) {
+                    DropdownMenuItem(
                         text = { Text("5") },
                         onClick = {
                             viewModel.setSize(5f)
-                            expanded = false
+                            expanded2 = false
                         }
                     )
                     DropdownMenuItem(
                         text = { Text("10") },
                         onClick = {
                             viewModel.setSize(10f)
-                            expanded = false
+                            expanded2 = false
                         }
                     )
                     DropdownMenuItem(
                         text = { Text("25") },
                         onClick = {
                             viewModel.setSize(25f)
-                            expanded = false
+                            expanded2 = false
                         }
                     )
                     DropdownMenuItem(
                         text = { Text("50") },
                         onClick = {
                             viewModel.setSize(50f)
-                            expanded = false
+                            expanded2 = false
                         }
                     )
                 }
