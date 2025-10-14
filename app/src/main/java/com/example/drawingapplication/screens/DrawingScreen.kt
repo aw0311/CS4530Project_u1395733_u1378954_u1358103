@@ -41,7 +41,7 @@ import com.github.skydoves.colorpicker.compose.HsvColorPicker
 import com.github.skydoves.colorpicker.compose.rememberColorPickerController
 
 @Composable
-fun DrawingScreen(viewModel: DrawingScreenViewModel) {
+fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit) {
     var showColorPicker by remember { mutableStateOf(false) }
     val pen by viewModel.pen.collectAsState()
 
@@ -150,10 +150,10 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel) {
                     )
                 }
 
-                Button(onClick = {}
+                Button(onClick = { onEditPushed() }
                 ) {
                     Text(
-                        text = "Load Drawing"
+                        text = "Edit Drawings"
                     )
                 }
             }

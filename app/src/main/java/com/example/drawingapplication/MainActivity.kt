@@ -13,35 +13,49 @@ import com.example.drawingapplication.screens.SplashScreen
 import com.example.drawingapplication.ui.theme.DrawingAppTheme
 import com.example.drawingapplication.viewmodel.DrawingScreenViewModel
 import com.example.drawingapplication.screens.DrawingScreen
+import com.example.drawingapplication.screens.MainScreen
+import com.example.drawingapplication.viewmodel.MainScreenViewModel
 
 class MainActivity : ComponentActivity() {
-    private val viewModel: DrawingScreenViewModel by viewModels()
+    private val drawViewModel: DrawingScreenViewModel by viewModels()
+    private val mainViewModel: MainScreenViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             DrawingAppTheme() {
-                AppNavigation(viewModel)
+                AppNavigation(drawViewModel, mainViewModel)
             }
         }
     }
 }
 
 @Composable
-fun AppNavigation(viewModel: DrawingScreenViewModel) {
+fun AppNavigation(drawViewModel: DrawingScreenViewModel, mainViewModel: MainScreenViewModel) {
     val navController = rememberNavController()
 
     NavHost(navController = navController, startDestination = "splash") {
         composable("splash") {
             SplashScreen(onSplashFinished = {
-                navController.navigate("drawing") {
+                navController.navigate("main") {
                     popUpTo("splash") { inclusive = true }
                 }
             })
         }
+        composable("main") {
+            MainScreen(mainViewModel, onNewDrawing = {
+                navController.navigate("drawing") {
+                    popUpTo("main") { inclusive = true }
+                }
+            })
+        }
         composable("drawing") {
-            DrawingScreen(viewModel)
+            DrawingScreen(drawViewModel, onEditPushed = {
+                navController.navigate("main") {
+                    popUpTo("drawing") { inclusive = true }
+                }
+            })
         }
     }
 }
