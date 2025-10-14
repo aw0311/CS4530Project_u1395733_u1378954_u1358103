@@ -13,6 +13,7 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,15 +21,15 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.paddingFrom
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -42,34 +43,34 @@ import com.github.skydoves.colorpicker.compose.rememberColorPickerController
 @Composable
 fun DrawingScreen(viewModel: DrawingScreenViewModel) {
     var showColorPicker by remember { mutableStateOf(false) }
+    val pen by viewModel.pen.collectAsState()
 
     Column {
         DrawingCanvas(viewModel = viewModel)
-        Text(
-            text = "Pen color:",
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(start = 8.dp, top = 8.dp)
-        )
-        Row {
+        Row (
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ){
             Button(
                 onClick = { showColorPicker = true },
-                modifier = Modifier.testTag("ColorPickerButton")
-            ) { Text("Pick Color") }
-        }
-        if (showColorPicker) {
-            ColorPickerDialog(
-                viewModel = viewModel,
-                onDismiss = { showColorPicker = false }
-            )
-        }
-        Text(
-            text = "Pen shape:",
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(start = 8.dp, top = 8.dp)
-        )
-        Row{
+                modifier = Modifier
+                    .padding(end = 8.dp)
+                    .testTag("ColorPickerButton")
+            ) { Text("Color") }
+            if (showColorPicker) {
+                ColorPickerDialog(
+                    viewModel = viewModel,
+                    onDismiss = { showColorPicker = false }
+                )
+            }
+
             var expanded by remember { mutableStateOf(false) }
-            Box {
+            Box (
+                modifier = Modifier.padding(end = 8.dp)
+            ){
                 Button(onClick = { expanded = true }) {
                     Text("Brush")
                 }
@@ -101,42 +102,58 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel) {
                 }
             }
 
-            var expanded2 by remember { mutableStateOf(false) }
-            Box {
-                Button(onClick = { expanded2 = true }) {
-                    Text("Size")
-                }
-                DropdownMenu(
-                    expanded = expanded2,
-                    onDismissRequest = { expanded2 = false }
+            Button(onClick = {
+                viewModel.setColor(Color.White)
+                viewModel.setShape(BrushType.CIRCLE)
+                viewModel.setSize(50f)
+            })
+            {
+                Text("Eraser")
+            }
+        }
+
+
+        Column(
+            modifier = Modifier
+                .padding(start = 50.dp, top = 8.dp, end = 50.dp)
+                .fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+
+        ) {
+            Text(
+                text = "Brush Size: ${pen.size.toInt()}",
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+
+            Slider(
+                value = pen.size,
+                onValueChange = { newSize ->
+                    viewModel.setSize(newSize)
+                },
+                valueRange = 1f..100f,
+                steps = 0
+
+            )
+
+            Row (modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 25.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(onClick = {},
+                    modifier = Modifier
+                        .padding(end = 8.dp)
                 ) {
-                    DropdownMenuItem(
-                        text = { Text("5") },
-                        onClick = {
-                            viewModel.setSize(5f)
-                            expanded2 = false
-                        }
+                    Text(
+                        text = "Save Drawing"
                     )
-                    DropdownMenuItem(
-                        text = { Text("10") },
-                        onClick = {
-                            viewModel.setSize(10f)
-                            expanded2 = false
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("25") },
-                        onClick = {
-                            viewModel.setSize(25f)
-                            expanded2 = false
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("50") },
-                        onClick = {
-                            viewModel.setSize(50f)
-                            expanded2 = false
-                        }
+                }
+
+                Button(onClick = {}
+                ) {
+                    Text(
+                        text = "Load Drawing"
                     )
                 }
             }
@@ -150,8 +167,8 @@ fun DrawingCanvas(viewModel: DrawingScreenViewModel) {
 
     Canvas(
         modifier = Modifier
-            .aspectRatio(1f)
-            .padding(5.dp)
+            .aspectRatio(0.7f)
+            .padding(top = 85.dp)
             .border(2.dp, Color.Black)
             .clipToBounds()
             .background(Color.White)
