@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import com.example.drawingapplication.room.DrawingApplication
 import com.example.drawingapplication.screens.SplashScreen
 import com.example.drawingapplication.ui.theme.DrawingAppTheme
 import com.example.drawingapplication.viewmodel.DrawingScreenViewModel
@@ -17,6 +18,8 @@ import com.example.drawingapplication.screens.MainScreen
 import com.example.drawingapplication.viewmodel.MainScreenViewModel
 
 class MainActivity : ComponentActivity() {
+//    private val repository = (application as DrawingApplication).repository
+//    private val drawViewModel = DrawingScreenViewModel(repository)
     private val drawViewModel: DrawingScreenViewModel by viewModels()
     private val mainViewModel: MainScreenViewModel by viewModels()
 

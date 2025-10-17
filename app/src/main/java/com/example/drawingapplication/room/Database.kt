@@ -22,7 +22,7 @@ interface DrawingDao {
     fun getAllDrawings(): List<DrawingEntity>
 
     @Insert
-    suspend fun insertDrawing(drawing: DrawingEntity): Long
+    suspend fun saveDrawing(drawing: DrawingEntity): Long
 }
 
 @Dao
@@ -31,5 +31,5 @@ interface StrokeDao {
     suspend fun getStrokesForDrawing(drawingId: Long): List<StrokeEntity>
 
     @Insert
-    suspend fun insertStrokes(strokes: List<StrokeEntity>)
+    suspend fun saveStrokes(strokes: List<StrokeEntity>)
 }

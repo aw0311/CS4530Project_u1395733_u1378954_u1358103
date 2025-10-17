@@ -7,11 +7,15 @@ import androidx.lifecycle.ViewModel
 import com.example.drawingapplication.model.BrushType
 import com.example.drawingapplication.model.Pen
 import com.example.drawingapplication.model.Stroke
+import com.example.drawingapplication.room.DrawingEntity
+import com.example.drawingapplication.room.DrawingRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+//class DrawingScreenViewModel(private val repository: DrawingRepository) : ViewModel() {
 class DrawingScreenViewModel : ViewModel() {
+
     private val _pen = MutableStateFlow(Pen(Color(0xFF000000), 10f, BrushType.LINE))
     val pen: StateFlow<Pen> = _pen.asStateFlow()
 
@@ -48,6 +52,16 @@ class DrawingScreenViewModel : ViewModel() {
     fun endDrag(){
         _currentStroke.value = Stroke(emptyList(), pen.value)
     }
+
+
+
+//    fun saveCurrentDrawing(name: String) {
+//        val drawing = DrawingEntity(
+//            name = name,
+//            timestamp = System.currentTimeMillis()
+//        )
+//        repository.saveDrawing(drawing, _strokes.value)
+//    }
 
 }
 
