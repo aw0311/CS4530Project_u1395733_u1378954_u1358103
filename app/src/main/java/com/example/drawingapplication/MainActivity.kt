@@ -18,14 +18,16 @@ import com.example.drawingapplication.screens.MainScreen
 import com.example.drawingapplication.viewmodel.MainScreenViewModel
 
 class MainActivity : ComponentActivity() {
-//    private val repository = (application as DrawingApplication).repository
-//    private val drawViewModel = DrawingScreenViewModel(repository)
-    private val drawViewModel: DrawingScreenViewModel by viewModels()
+    private lateinit var drawViewModel: DrawingScreenViewModel
     private val mainViewModel: MainScreenViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        val repository = (application as DrawingApplication).repository
+        drawViewModel = DrawingScreenViewModel(repository)
+
         setContent {
             DrawingAppTheme() {
                 AppNavigation(drawViewModel, mainViewModel)

@@ -13,9 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-//class DrawingScreenViewModel(private val repository: DrawingRepository) : ViewModel() {
-class DrawingScreenViewModel : ViewModel() {
-
+class DrawingScreenViewModel(private val repository: DrawingRepository) : ViewModel() {
     private val _pen = MutableStateFlow(Pen(Color(0xFF000000), 10f, BrushType.LINE))
     val pen: StateFlow<Pen> = _pen.asStateFlow()
 
@@ -59,13 +57,13 @@ class DrawingScreenViewModel : ViewModel() {
 
 
 
-//    fun saveCurrentDrawing(name: String) {
-//        val drawing = DrawingEntity(
-//            name = name,
-//            timestamp = System.currentTimeMillis()
-//        )
-//        repository.saveDrawing(drawing, _strokes.value)
-//    }
+    fun saveCurrentDrawing(name: String) {
+        val drawing = DrawingEntity(
+            name = name,
+            timestamp = System.currentTimeMillis()
+        )
+        repository.saveDrawing(drawing, _strokes.value)
+    }
 
 }
 
