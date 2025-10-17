@@ -137,23 +137,52 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit) {
 
             Row (modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 25.dp),
+                .padding(top = 15.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Button(onClick = {},
                     modifier = Modifier
                         .padding(end = 8.dp)
+                        .weight(1f)
                 ) {
                     Text(
                         text = "Save Drawing"
                     )
                 }
 
-                Button(onClick = { onEditPushed() }
+                Button(onClick = { onEditPushed() },
+                    modifier = Modifier
+                        .weight(1f)
                 ) {
                     Text(
                         text = "Edit Drawings"
+                    )
+                }
+            }
+
+            Row (modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 10.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(onClick = {},
+                    modifier = Modifier
+                        .padding(end = 8.dp)
+                        .weight(1f)
+                ) {
+                    Text(
+                        text = "Share"
+                    )
+                }
+
+                Button(onClick = {},
+                    modifier = Modifier
+                        .weight(1f)
+                ) {
+                    Text(
+                        text = "Import"
                     )
                 }
             }
