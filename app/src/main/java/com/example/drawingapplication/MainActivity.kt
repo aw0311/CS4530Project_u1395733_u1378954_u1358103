@@ -55,6 +55,7 @@ fun AppNavigation(drawViewModel: DrawingScreenViewModel, mainViewModel: MainScre
         }
         composable("drawing") {
             DrawingScreen(drawViewModel, onEditPushed = {
+                drawViewModel.clearCanvas()
                 navController.navigate("main") {
                     popUpTo("drawing") { inclusive = true }
                 }

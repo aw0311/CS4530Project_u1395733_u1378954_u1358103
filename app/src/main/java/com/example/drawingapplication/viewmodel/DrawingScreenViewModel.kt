@@ -53,6 +53,10 @@ class DrawingScreenViewModel : ViewModel() {
         _currentStroke.value = Stroke(emptyList(), pen.value)
     }
 
+    fun clearCanvas() {
+        _strokes.value = emptyList()
+    }
+
 
 
 //    fun saveCurrentDrawing(name: String) {
