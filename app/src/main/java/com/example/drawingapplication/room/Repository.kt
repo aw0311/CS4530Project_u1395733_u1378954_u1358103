@@ -18,6 +18,17 @@ class DrawingRepository(
     private val drawingDao: DrawingDao,
     private val strokeDao: StrokeDao
 ) {
+    companion object {
+        @Volatile private var INSTANCE: DrawingRepository? = null
+
+        fun getInstance(scope: CoroutineScope, db: DrawingDatabase): DrawingRepository {
+            return INSTANCE ?: synchronized(this) {
+                INSTANCE ?: DrawingRepository(scope, db.drawingDao(), db.strokeDao()).also {
+                    INSTANCE = it
+                }
+            }
+        }
+    }
 
     fun getAllDrawings(): Flow<List<DrawingEntity>> = drawingDao.getAllDrawings()
 

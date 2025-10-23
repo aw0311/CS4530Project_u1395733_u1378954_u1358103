@@ -18,6 +18,7 @@ class DrawingApplication : Application() {
     }
 
     val repository: DrawingRepository by lazy {
-        DrawingRepository(appScope, database.drawingDao(), database.strokeDao())
+//        DrawingRepository(appScope, database.drawingDao(), database.strokeDao())
+        DrawingRepository.getInstance(appScope, database)
     }
 }
