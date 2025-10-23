@@ -15,8 +15,8 @@ data class DrawingEntity(
 data class StrokeEntity(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val drawingId: Long,
-    val penColor: Long,    // Store Color as Long (ARGB)
+    val penColor: Long,
     val penSize: Float,
     val penShape: String,
-    val points: String   // Serialize points list as JSON string (list of [x,y])?
+    val points: String
 )

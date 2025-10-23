@@ -31,12 +31,10 @@ class DrawingRepository(
         drawingDao.getDrawingByName(name)
     }
 
-    fun saveDrawing(drawing: DrawingEntity, strokes: List<Stroke>) {
-        scope.launch {
-            val drawingId = drawingDao.saveDrawing(drawing)
-            val strokeEntities = strokes.map { it.toEntity(drawingId) }
-            strokeDao.saveStrokes(strokeEntities)
-        }
+    suspend fun saveDrawing(drawing: DrawingEntity, strokes: List<Stroke>) = withContext(Dispatchers.IO) {
+        val drawingId = drawingDao.saveDrawing(drawing)
+        val strokeEntities = strokes.map { it.toEntity(drawingId) }
+        strokeDao.saveStrokes(strokeEntities)
     }
 
     // strokeEntity to stroke
@@ -48,7 +46,7 @@ class DrawingRepository(
         return Stroke(
             points = pointList,
             pen = Pen(
-                color = Color(penColor),
+                color = longToColor(penColor),
                 size = penSize,
                 shape = BrushType.valueOf(penShape)
             )
@@ -71,9 +69,19 @@ class DrawingRepository(
 
     // color to long
     private fun colorToLong(color: Color): Long {
-        return (color.alpha * 255).toLong() shl 24 or
-                (color.red * 255).toLong() shl 16 or
-                (color.green * 255).toLong() shl 8 or
-                (color.blue * 255).toLong()
+        val a = (color.alpha * 255).toLong() and 0xFF
+        val r = (color.red * 255).toLong() and 0xFF
+        val g = (color.green * 255).toLong() and 0xFF
+        val b = (color.blue * 255).toLong() and 0xFF
+        return (a shl 24) or (r shl 16) or (g shl 8) or b
+    }
+
+    // long to color
+    private fun longToColor(value: Long): Color {
+        val a = ((value shr 24) and 0xFF) / 255f
+        val r = ((value shr 16) and 0xFF) / 255f
+        val g = ((value shr 8) and 0xFF) / 255f
+        val b = (value and 0xFF) / 255f
+        return Color(r, g, b, a)
     }
 }

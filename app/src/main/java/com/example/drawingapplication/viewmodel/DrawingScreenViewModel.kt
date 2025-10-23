@@ -57,14 +57,14 @@ class DrawingScreenViewModel(private val repository: DrawingRepository) : ViewMo
         _strokes.value = emptyList()
     }
 
-
-
     fun saveCurrentDrawing(name: String) {
-        val drawing = DrawingEntity(
-            name = name,
-            timestamp = System.currentTimeMillis()
-        )
-        repository.saveDrawing(drawing, _strokes.value)
+        viewModelScope.launch {
+            val drawing = DrawingEntity(
+                name = name,
+                timestamp = System.currentTimeMillis()
+            )
+            repository.saveDrawing(drawing, _strokes.value)
+        }
     }
 
     fun loadDrawing(drawingName: String) {
