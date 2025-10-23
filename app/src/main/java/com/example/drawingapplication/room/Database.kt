@@ -2,6 +2,7 @@ package com.example.drawingapplication.room
 
 import androidx.room.Dao
 import androidx.room.Database
+import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.RoomDatabase
@@ -25,6 +26,15 @@ interface DrawingDao {
 
     @Query("SELECT * FROM drawings WHERE name = :name LIMIT 1")
     suspend fun getDrawingByName(name: String): DrawingEntity?
+
+    @Query("SELECT * FROM drawings WHERE id = :id LIMIT 1")
+    suspend fun getDrawingById(id: Long): DrawingEntity?
+
+    @Query("DELETE FROM drawings WHERE id = :id")
+    suspend fun deleteDrawingById(id: Long)
+
+    @Delete
+    suspend fun deleteDrawing(drawing: DrawingEntity)
 }
 
 @Dao
@@ -34,4 +44,7 @@ interface StrokeDao {
 
     @Insert
     suspend fun saveStrokes(strokes: List<StrokeEntity>)
+
+    @Query("DELETE FROM strokes WHERE drawingId = :drawingId")
+    suspend fun deleteStrokesForDrawing(drawingId: Long)
 }

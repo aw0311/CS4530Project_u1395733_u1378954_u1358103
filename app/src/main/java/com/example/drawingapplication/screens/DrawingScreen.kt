@@ -162,11 +162,8 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, d
 
                 if (showSaveDialog) {
                     SaveDrawingDialog(
-                        onDismiss = { showSaveDialog = false },
-                        onSave = { name ->
-                            viewModel.saveCurrentDrawing(name)
-                            showSaveDialog = false
-                        }
+                        viewModel = viewModel,
+                        onDismiss = { showSaveDialog = false }
                     )
                 }
 
@@ -261,17 +258,47 @@ fun DrawingCanvas(viewModel: DrawingScreenViewModel) {
 
 @Composable
 fun SaveDrawingDialog(
+    viewModel: DrawingScreenViewModel,
     onDismiss: () -> Unit,
-    onSave: (String) -> Unit
 ) {
     var drawingName by remember { mutableStateOf("") }
+    var showOverwriteDialog by remember { mutableStateOf(false) }
+
+    fun trySave(overwrite: Boolean = false) {
+        viewModel.saveCurrentDrawing(drawingName, overwrite) { result ->
+            when (result) {
+                DrawingScreenViewModel.ResultType.SUCCESS -> onDismiss()
+                DrawingScreenViewModel.ResultType.EXISTS -> showOverwriteDialog = true
+                else -> {}
+            }
+        }
+    }
+
+    if (showOverwriteDialog) {
+        AlertDialog(
+            onDismissRequest =  { showOverwriteDialog = false },
+            title = { Text("Overwrite Drawing?") },
+            text = { Text("A drawing named \"$drawingName\" already exists. Replace it?")},
+            confirmButton = {
+                TextButton(onClick = {
+                    trySave(true)
+                    showOverwriteDialog = false
+                }) { Text("Replace")}
+            },
+            dismissButton = {
+                TextButton(onClick = { showOverwriteDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(
                 onClick = {
-                    if (drawingName.isNotBlank()) onSave(drawingName)
+                    if (drawingName.isNotBlank()) trySave(false)
                 }
             ) {
                 Text("Save")

@@ -57,15 +57,32 @@ class DrawingScreenViewModel(private val repository: DrawingRepository) : ViewMo
         _strokes.value = emptyList()
     }
 
-    fun saveCurrentDrawing(name: String) {
+    fun saveCurrentDrawing(
+        name: String,
+        overwrite: Boolean = false,
+        onResult: (ResultType) -> Unit
+    ) {
         viewModelScope.launch {
+            val existingDrawing = repository.getDrawingByName(name)
+            if (existingDrawing != null && !overwrite) {
+                onResult(ResultType.EXISTS)
+                return@launch
+            }
+
+            if (existingDrawing != null && overwrite) {
+                repository.deleteDrawing(existingDrawing.id)
+            }
+
             val drawing = DrawingEntity(
                 name = name,
                 timestamp = System.currentTimeMillis()
             )
             repository.saveDrawing(drawing, _strokes.value)
+            onResult(ResultType.SUCCESS)
         }
     }
+
+    enum class ResultType { SUCCESS, EXISTS, ERROR }
 
     fun loadDrawing(drawingName: String) {
         viewModelScope.launch {

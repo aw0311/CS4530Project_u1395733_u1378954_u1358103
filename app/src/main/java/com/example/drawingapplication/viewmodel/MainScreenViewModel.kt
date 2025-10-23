@@ -8,6 +8,7 @@ import com.example.drawingapplication.room.DrawingEntity
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 class MainScreenViewModel(
     private val repository: DrawingRepository
@@ -20,6 +21,12 @@ class MainScreenViewModel(
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
+
+    fun deleteDrawing(drawing: DrawingEntity) {
+        viewModelScope.launch {
+            repository.deleteDrawing(drawing.id)
+        }
+    }
 }
 
 class MainScreenViewModelFactory(
