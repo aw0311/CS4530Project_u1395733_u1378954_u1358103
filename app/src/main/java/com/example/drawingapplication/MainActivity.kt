@@ -6,6 +6,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -16,6 +19,7 @@ import com.example.drawingapplication.viewmodel.DrawingScreenViewModel
 import com.example.drawingapplication.screens.DrawingScreen
 import com.example.drawingapplication.screens.MainScreen
 import com.example.drawingapplication.viewmodel.MainScreenViewModel
+import com.example.drawingapplication.viewmodel.MainScreenViewModelFactory
 
 class MainActivity : ComponentActivity() {
     private lateinit var drawViewModel: DrawingScreenViewModel
@@ -27,6 +31,8 @@ class MainActivity : ComponentActivity() {
 
         val repository = (application as DrawingApplication).repository
         drawViewModel = DrawingScreenViewModel(repository)
+        val factory = MainScreenViewModelFactory(repository)
+        val mainViewModel: MainScreenViewModel by viewModels { factory }
 
         setContent {
             DrawingAppTheme() {
@@ -49,11 +55,19 @@ fun AppNavigation(drawViewModel: DrawingScreenViewModel, mainViewModel: MainScre
             })
         }
         composable("main") {
-            MainScreen(mainViewModel, onNewDrawing = {
-                navController.navigate("drawing") {
-                    popUpTo("main") { inclusive = true }
+            val drawings by mainViewModel.allDrawings.collectAsState()
+
+            MainScreen(
+                mainViewModel, onNewDrawing = {
+                    navController.navigate("drawing") {
+                        popUpTo("main") { inclusive = true }
+                    }
+                },
+                drawings = drawings,
+                onDrawingClick = { drawingName ->
+                    navController.navigate("drawing/${drawingName}")
                 }
-            })
+            )
         }
         composable("drawing") {
             DrawingScreen(drawViewModel, onEditPushed = {
@@ -62,6 +76,21 @@ fun AppNavigation(drawViewModel: DrawingScreenViewModel, mainViewModel: MainScre
                     popUpTo("drawing") { inclusive = true }
                 }
             })
+        }
+
+        composable("drawing/{drawingName}") { backStackEntry ->
+            val drawingName = backStackEntry.arguments?.getString("drawingName")
+
+            DrawingScreen(
+                drawViewModel,
+                onEditPushed = {
+                    drawViewModel.clearCanvas()
+                    navController.navigate("main") {
+                        popUpTo("drawing") { inclusive = true }
+                    }
+                },
+                drawingName = drawingName
+            )
         }
     }
 }

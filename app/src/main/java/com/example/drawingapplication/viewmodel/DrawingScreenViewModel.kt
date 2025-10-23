@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.drawingapplication.model.BrushType
 import com.example.drawingapplication.model.Pen
 import com.example.drawingapplication.model.Stroke
@@ -12,6 +13,7 @@ import com.example.drawingapplication.room.DrawingRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 class DrawingScreenViewModel(private val repository: DrawingRepository) : ViewModel() {
     private val _pen = MutableStateFlow(Pen(Color(0xFF000000), 10f, BrushType.LINE))
@@ -35,7 +37,7 @@ class DrawingScreenViewModel(private val repository: DrawingRepository) : ViewMo
     }
 
     fun startDrag(offset: Offset){
-        _currentStroke.value = Stroke(listOf(offset), pen.value)
+        _currentStroke.value = Stroke(listOf(offset), pen.value.copy())
         _strokes.value += _currentStroke.value
     }
 
@@ -63,6 +65,16 @@ class DrawingScreenViewModel(private val repository: DrawingRepository) : ViewMo
             timestamp = System.currentTimeMillis()
         )
         repository.saveDrawing(drawing, _strokes.value)
+    }
+
+    fun loadDrawing(drawingName: String) {
+        viewModelScope.launch {
+            val drawing = repository.getDrawingByName(drawingName)
+            if (drawing != null) {
+                val strokes = repository.getStrokesForDrawing(drawing.id)
+                _strokes.value = strokes
+            }
+        }
     }
 
 }

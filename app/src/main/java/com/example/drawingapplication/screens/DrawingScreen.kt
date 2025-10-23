@@ -28,6 +28,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clipToBounds
@@ -41,7 +43,13 @@ import com.github.skydoves.colorpicker.compose.HsvColorPicker
 import com.github.skydoves.colorpicker.compose.rememberColorPickerController
 
 @Composable
-fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit) {
+fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, drawingName: String? = null) {
+    LaunchedEffect(drawingName) {
+        if (drawingName != null) {
+            viewModel.loadDrawing(drawingName)
+            println("Loading drawing: $drawingName") // optional debug
+        }
+    }
     var showColorPicker by remember { mutableStateOf(false) }
     val pen by viewModel.pen.collectAsState()
 
@@ -141,13 +149,24 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit) {
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Button(onClick = {},
+                var showSaveDialog by remember { mutableStateOf(false) }
+
+                Button(
+                    onClick = { showSaveDialog = true },
                     modifier = Modifier
                         .padding(end = 8.dp)
                         .weight(1f)
                 ) {
-                    Text(
-                        text = "Save Drawing"
+                    Text("Save Drawing")
+                }
+
+                if (showSaveDialog) {
+                    SaveDrawingDialog(
+                        onDismiss = { showSaveDialog = false },
+                        onSave = { name ->
+                            viewModel.saveCurrentDrawing(name)
+                            showSaveDialog = false
+                        }
                     )
                 }
 
@@ -193,7 +212,7 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit) {
 @Composable
 fun DrawingCanvas(viewModel: DrawingScreenViewModel) {
     val strokes by viewModel.strokes.collectAsState()
-
+    Text(text = "Loaded strokes: ${strokes.size}")
     Canvas(
         modifier = Modifier
             .aspectRatio(0.7f)
@@ -240,6 +259,42 @@ fun DrawingCanvas(viewModel: DrawingScreenViewModel) {
     }
 }
 
+@Composable
+fun SaveDrawingDialog(
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    var drawingName by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (drawingName.isNotBlank()) onSave(drawingName)
+                }
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+        title = { Text("Save Drawing") },
+        text = {
+            Column {
+                Text("Enter a name for your drawing:")
+                TextField(
+                    value = drawingName,
+                    onValueChange = { drawingName = it },
+                    singleLine = true
+                )
+            }
+        }
+    )
+}
 
 @Composable
 fun ColorPickerDialog(viewModel: DrawingScreenViewModel, onDismiss: () -> Unit) {

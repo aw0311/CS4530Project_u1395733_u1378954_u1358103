@@ -2,18 +2,12 @@ package com.example.drawingapplication.room
 
 import com.example.drawingapplication.model.Pen
 import com.example.drawingapplication.model.Stroke
-import com.example.drawingapplication.room.DrawingDao
-import com.example.drawingapplication.room.DrawingEntity
-import com.example.drawingapplication.room.StrokeDao
-import com.example.drawingapplication.room.StrokeEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -25,13 +19,16 @@ class DrawingRepository(
     private val strokeDao: StrokeDao
 ) {
 
-    fun getAllDrawings(): Flow<List<DrawingEntity>> = flow {
-        emit(drawingDao.getAllDrawings())
-    }
+    fun getAllDrawings(): Flow<List<DrawingEntity>> = drawingDao.getAllDrawings()
+
 
     suspend fun getStrokesForDrawing(drawingId: Long): List<Stroke> {
         val strokeEntities = strokeDao.getStrokesForDrawing(drawingId)
         return strokeEntities.map { it.toStroke() }
+    }
+
+    suspend fun getDrawingByName(name: String): DrawingEntity? = withContext(Dispatchers.IO) {
+        drawingDao.getDrawingByName(name)
     }
 
     fun saveDrawing(drawing: DrawingEntity, strokes: List<Stroke>) {

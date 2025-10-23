@@ -1,12 +1,11 @@
 package com.example.drawingapplication.room
 
-import android.content.Context
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.RoomDatabase
-import androidx.room.TypeConverters
+import kotlinx.coroutines.flow.Flow
 
 @Database(entities = [DrawingEntity::class, StrokeEntity::class], version = 1)
 //@TypeConverters(Converters::class)
@@ -19,10 +18,13 @@ abstract class DrawingDatabase : RoomDatabase() {
 @Dao
 interface DrawingDao {
     @Query("SELECT * FROM drawings ORDER BY timestamp DESC")
-    fun getAllDrawings(): List<DrawingEntity>
+    fun getAllDrawings(): Flow<List<DrawingEntity>>
 
     @Insert
     suspend fun saveDrawing(drawing: DrawingEntity): Long
+
+    @Query("SELECT * FROM drawings WHERE name = :name LIMIT 1")
+    suspend fun getDrawingByName(name: String): DrawingEntity?
 }
 
 @Dao
