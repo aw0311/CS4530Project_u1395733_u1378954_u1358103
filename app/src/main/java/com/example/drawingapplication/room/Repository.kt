@@ -53,6 +53,14 @@ class DrawingRepository(
         drawingDao.deleteDrawingById(drawingId)
     }
 
+    suspend fun saveDrawingAndWait(drawing: DrawingEntity, strokes: List<Stroke>) {
+        saveDrawing(drawing, strokes)
+    }
+
+    suspend fun deleteDrawingAndWait(drawingId: Long) {
+        deleteDrawing(drawingId)
+    }
+
     // strokeEntity to stroke
     private fun StrokeEntity.toStroke(): Stroke {
         val pointList = Json.decodeFromString<List<List<Float>>>(points).map {

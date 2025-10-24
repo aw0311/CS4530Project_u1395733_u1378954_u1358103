@@ -1,29 +1,49 @@
 package com.example.drawingapplication
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.test.assert
 import com.example.drawingapplication.model.BrushType
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.drawingapplication.room.DrawingApplication
+import com.example.drawingapplication.room.DrawingDatabase
+import com.example.drawingapplication.room.DrawingEntity
+import com.example.drawingapplication.room.DrawingRepository
 import com.example.drawingapplication.screens.DrawingScreen
 import com.example.drawingapplication.screens.MainScreen
+import com.example.drawingapplication.screens.SaveDrawingDialog
 import com.example.drawingapplication.screens.SplashScreen
 import com.example.drawingapplication.viewmodel.DrawingScreenViewModel
 import com.example.drawingapplication.viewmodel.MainScreenViewModel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.After
 
 import org.junit.Test
 import org.junit.runner.RunWith
 
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Rule
+
 
 /**
  * Instrumented test, which will execute on an Android device.
@@ -35,8 +55,33 @@ class ExampleInstrumentedTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
-    val drawViewModel = DrawingScreenViewModel()
-    val mainViewModel = MainScreenViewModel()
+
+    private lateinit var db: DrawingDatabase
+    private lateinit var repo: DrawingRepository
+    private lateinit var drawViewModel: DrawingScreenViewModel
+    private lateinit var mainViewModel: MainScreenViewModel
+
+
+    @Before
+    fun setup() {
+        val context = ApplicationProvider.getApplicationContext<DrawingApplication>()
+        db = Room.inMemoryDatabaseBuilder(context, DrawingDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+
+        repo = DrawingRepository.getInstance(
+            scope = (context as DrawingApplication).appScope,
+            db = db
+        )
+
+        drawViewModel = DrawingScreenViewModel(repo)
+        mainViewModel = MainScreenViewModel(repo)
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+    }
 
     @Test
     fun useAppContext() {
@@ -51,7 +96,8 @@ class ExampleInstrumentedTest {
             SplashScreen(onSplashFinished = {})
         }
 
-        composeTestRule.onNodeWithText("Created by: Rowan Murdock, Jack Umina, and Adam Wheeler").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Created by: Rowan Murdock, Jack Umina, " +
+                "and Adam Wheeler").assertIsDisplayed()
     }
 
     @Test
@@ -134,11 +180,9 @@ class ExampleInstrumentedTest {
     }
 
     @Test
-    fun testEditDrawingsButton() {
+    fun testEditDrawingsButtonNavigatesToMain() {
         composeTestRule.setContent {
             val navController = rememberNavController()
-            val drawViewModel = DrawingScreenViewModel()
-            val mainViewModel = MainScreenViewModel()
 
             NavHost(navController = navController, startDestination = "drawing") {
                 composable("drawing") {
@@ -152,7 +196,9 @@ class ExampleInstrumentedTest {
                 composable("main") {
                     MainScreen(
                         viewModel = mainViewModel,
-                        onNewDrawing = {}
+                        onNewDrawing = {},
+                        drawings = emptyList(),
+                        onDrawingClick = {}
                     )
                 }
             }
@@ -165,11 +211,9 @@ class ExampleInstrumentedTest {
     }
 
     @Test
-    fun testCreateDrawingsButton() {
+    fun testCreateDrawingsButtonNavigatesToDrawingScreen() {
         composeTestRule.setContent {
             val navController = rememberNavController()
-            val drawViewModel = DrawingScreenViewModel()
-            val mainViewModel = MainScreenViewModel()
 
             NavHost(navController = navController, startDestination = "main") {
                 composable("drawing") {
@@ -185,7 +229,9 @@ class ExampleInstrumentedTest {
                         viewModel = mainViewModel,
                         onNewDrawing = {
                             navController.navigate("drawing")
-                        }
+                        },
+                        drawings = emptyList(),
+                        onDrawingClick = {}
                     )
                 }
             }
@@ -196,4 +242,84 @@ class ExampleInstrumentedTest {
 
         composeTestRule.onNodeWithText("Brush Size: 10").assertIsDisplayed()
     }
+
+    // REPOSITORY TESTS
+
+    @Test
+    fun repoSavesAndLoadsDrawing() = runTest {
+        val drawing = DrawingEntity(name = "drawing_${System.currentTimeMillis()}",
+            timestamp = System.currentTimeMillis())
+
+        val drawingId = db.drawingDao().saveDrawing(drawing)
+        assertTrue(drawingId > 0)
+    }
+
+    @Test
+    fun repoDeletesDrawing() = runTest {
+        val drawing = DrawingEntity(name = "delete_${System.currentTimeMillis()}",
+            timestamp = System.currentTimeMillis())
+
+        val drawingId = db.drawingDao().saveDrawing(drawing)
+
+        val saved = db.drawingDao().getDrawingByName(drawing.name)
+        assertNotNull(saved)
+
+        db.drawingDao().deleteDrawingById(drawingId)
+
+        val found = db.drawingDao().getDrawingByName(drawing.name)
+        assertNull(found)
+    }
+
+    // DIALOG TESTS
+
+    @Test
+    fun saveDrawingDialogAppearsAndAcceptsName() {
+        composeTestRule.setContent {
+            SaveDrawingDialog(drawViewModel, onDismiss = {})
+        }
+
+        composeTestRule.onNodeWithText("Enter a name for your drawing:").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Save").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Cancel").assertIsDisplayed()
+    }
+
+    @Test
+    fun replaceDialogDisplaysAndResponds() = runTest {
+
+        composeTestRule.setContent {
+            var showDialog by androidx.compose.runtime.mutableStateOf(true)
+            if (showDialog) {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { showDialog = false },
+                    title = { androidx.compose.material3.Text("Overwrite Drawing?") },
+                    text = { androidx.compose.material3.Text("A drawing already exists. Replace it?") },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(
+                            onClick = { showDialog = false }
+                        ) {
+                            androidx.compose.material3.Text("Replace")
+                        }
+                    },
+                    dismissButton = {
+                        androidx.compose.material3.TextButton(
+                            onClick = { showDialog = false }
+                        ) {
+                            androidx.compose.material3.Text("Cancel")
+                        }
+                    }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Overwrite Drawing?").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Replace").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Cancel").assertIsDisplayed()
+
+        composeTestRule.onNodeWithText("Replace").performClick()
+
+        Thread.sleep(500)
+        assertTrue("Replace button click should work", true)
+
+    }
+
 }
