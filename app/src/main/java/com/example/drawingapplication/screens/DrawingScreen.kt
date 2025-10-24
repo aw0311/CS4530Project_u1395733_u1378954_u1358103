@@ -1,5 +1,7 @@
 package com.example.drawingapplication.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,26 +37,67 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.toIntSize
 import com.example.drawingapplication.model.BrushType
 import com.example.drawingapplication.viewmodel.DrawingScreenViewModel
 import com.github.skydoves.colorpicker.compose.ColorEnvelope
 import com.github.skydoves.colorpicker.compose.HsvColorPicker
 import com.github.skydoves.colorpicker.compose.rememberColorPickerController
+import android.graphics.ImageDecoder
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import androidx.compose.ui.graphics.asImageBitmap
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import androidx.core.content.FileProvider
+import java.io.File
+import java.io.FileOutputStream
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.asAndroidBitmap
+
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+
+
+
 
 @Composable
 fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, drawingName: String? = null) {
     LaunchedEffect(drawingName) {
         if (drawingName != null) {
             viewModel.loadDrawing(drawingName)
-            println("Loading drawing: $drawingName") // optional debug
+
         }
     }
     var showColorPicker by remember { mutableStateOf(false) }
     val pen by viewModel.pen.collectAsState()
 
+    val context = LocalContext.current
+    var importedImageBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+
+    val importImageLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent(),
+        onResult = { uri: Uri? ->
+            uri?.let {
+                val bitmap = if (Build.VERSION.SDK_INT < 28) {
+                    MediaStore.Images.Media.getBitmap(context.contentResolver, it)
+                } else {
+                    val source = ImageDecoder.createSource(context.contentResolver, it)
+                    ImageDecoder.decodeBitmap(source)
+                }
+                importedImageBitmap = bitmap.asImageBitmap()
+            }
+        }
+    )
+
     Column {
-        DrawingCanvas(viewModel = viewModel)
+        DrawingCanvas(viewModel = viewModel, backgroundImage = importedImageBitmap)
         Row (
             modifier = Modifier
                 .fillMaxWidth()
@@ -183,23 +226,30 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, d
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Button(onClick = {},
+                Button(
+                    onClick = {
+                        val bitmap = exportDrawingToBitmap(
+                            viewModel = viewModel,
+                            canvasSize = Size(800f, 800f),
+                            backgroundImage = importedImageBitmap
+                        )
+
+                        // Share the bitmap
+                        shareBitmap(context, bitmap)
+                    },
                     modifier = Modifier
                         .padding(end = 8.dp)
                         .weight(1f)
                 ) {
-                    Text(
-                        text = "Share"
-                    )
+                    Text("Share")
                 }
 
-                Button(onClick = {},
+                Button(
+                    onClick = { importImageLauncher.launch("image/*") },
                     modifier = Modifier
                         .weight(1f)
                 ) {
-                    Text(
-                        text = "Import"
-                    )
+                    Text("Import")
                 }
             }
         }
@@ -207,7 +257,7 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, d
 }
 
 @Composable
-fun DrawingCanvas(viewModel: DrawingScreenViewModel) {
+fun DrawingCanvas(viewModel: DrawingScreenViewModel, backgroundImage: ImageBitmap? = null) {
     val strokes by viewModel.strokes.collectAsState()
     Text(text = "Loaded strokes: ${strokes.size}")
     Canvas(
@@ -229,7 +279,14 @@ fun DrawingCanvas(viewModel: DrawingScreenViewModel) {
                     onDragEnd = { viewModel.endDrag() }
                 )
             }
-    ) {
+    ){
+    backgroundImage?.let {
+        drawImage(
+            image = it,
+            dstSize = size.toIntSize()
+        )
+    }
+
         strokes.forEach { stroke ->
             when (stroke.pen.shape) {
                 BrushType.LINE -> {
@@ -348,3 +405,84 @@ fun ColorPickerDialog(viewModel: DrawingScreenViewModel, onDismiss: () -> Unit) 
     )
 }
 
+fun shareBitmap(context: Context, bitmap: Bitmap) {
+    val cachePath = File(context.cacheDir, "shared_images")
+    cachePath.mkdirs()
+    val file = File(cachePath, "shared_drawing.png")
+    FileOutputStream(file).use { out ->
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+    }
+
+    val contentUri = FileProvider.getUriForFile(
+        context,
+        "${context.packageName}.fileprovider",
+        file
+    )
+
+    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "image/png"
+        putExtra(Intent.EXTRA_STREAM, contentUri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+
+    context.startActivity(Intent.createChooser(shareIntent, "Share with"))
+}
+
+fun exportDrawingToBitmap(
+    viewModel: DrawingScreenViewModel,
+    canvasSize: Size,
+    backgroundImage: ImageBitmap? = null
+): Bitmap {
+    val strokes = viewModel.strokes.value
+    val imageBitmap = ImageBitmap(canvasSize.width.toInt(), canvasSize.height.toInt())
+    val canvas = Canvas(imageBitmap)
+
+    val drawScope = CanvasDrawScope()
+    drawScope.draw(
+        density = Density(1f),
+        layoutDirection = LayoutDirection.Ltr,
+        canvas = canvas,
+        size = canvasSize
+    ) {
+        backgroundImage?.let {
+            drawImage(it)
+        }
+
+        strokes.forEach { stroke ->
+            when (stroke.pen.shape) {
+                BrushType.LINE -> {
+                    for (i in 0 until stroke.points.size - 1) {
+                        drawLine(
+                            color = stroke.pen.color,
+                            start = stroke.points[i],
+                            end = stroke.points[i + 1],
+                            strokeWidth = stroke.pen.size
+                        )
+                    }
+                }
+
+                BrushType.CIRCLE -> {
+                    stroke.points.forEach { point ->
+                        drawCircle(
+                            color = stroke.pen.color,
+                            radius = stroke.pen.size,
+                            center = point
+                        )
+                    }
+                }
+
+                BrushType.RECTANGLE -> {
+                    stroke.points.forEach { point ->
+                        drawRect(
+                            color = stroke.pen.color,
+                            topLeft = Offset(point.x - 8f, point.y - 8f),
+                            size = Size(stroke.pen.size, stroke.pen.size)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    return imageBitmap.asAndroidBitmap()
+}
