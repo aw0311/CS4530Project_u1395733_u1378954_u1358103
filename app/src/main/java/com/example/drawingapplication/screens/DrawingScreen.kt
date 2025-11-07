@@ -33,7 +33,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -54,18 +53,21 @@ import androidx.compose.ui.graphics.asImageBitmap
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.ui.Alignment
 import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileOutputStream
-import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.asAndroidBitmap
 
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
-
-
-
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.example.drawingapplication.vision.DetectedObject
+import androidx.core.graphics.createBitmap
 
 @Composable
 fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, drawingName: String? = null) {
@@ -80,6 +82,10 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, d
 
     val context = LocalContext.current
     var importedImageBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+
+    val analysisResults by viewModel.analysisResults.collectAsState()
+    val isAnalyzing by viewModel.isAnalyzing.collectAsState()
+    val showAnalysisResults by viewModel.showAnalysisResults.collectAsState()
 
     val importImageLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent(),
@@ -97,7 +103,10 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, d
     )
 
     Column {
-        DrawingCanvas(viewModel = viewModel, backgroundImage = importedImageBitmap)
+        DrawingCanvas(
+            viewModel = viewModel,
+            backgroundImage = importedImageBitmap,
+            detectedObjects = if (showAnalysisResults) analysisResults else emptyList())
         Row (
             modifier = Modifier
                 .fillMaxWidth()
@@ -161,8 +170,26 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, d
             {
                 Text("Eraser")
             }
-        }
 
+            Button(
+                onClick = {
+                    val bitmap = exportDrawingToBitmap(
+                        viewModel = viewModel,
+                        canvasSize = Size(800f, 800f),
+                        backgroundImage = importedImageBitmap
+                    )
+                    viewModel.analyzeImage(bitmap)
+                },
+                enabled = !isAnalyzing && importedImageBitmap != null,
+                modifier = Modifier.padding(start = 8.dp)
+            ) {
+                if (isAnalyzing) {
+                    Text("Analyzing...")
+                } else {
+                    Text("Analyze")
+                }
+            }
+        }
 
         Column(
             modifier = Modifier
@@ -254,10 +281,21 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, d
             }
         }
     }
+
+    if (showAnalysisResults && analysisResults.isNotEmpty()) {
+        AnalysisResultsDialog(
+            detectedObjects = analysisResults,
+            onDismiss = { viewModel.clearAnalysisResults() }
+        )
+    }
 }
 
 @Composable
-fun DrawingCanvas(viewModel: DrawingScreenViewModel, backgroundImage: ImageBitmap? = null) {
+fun DrawingCanvas(
+    viewModel: DrawingScreenViewModel,
+    backgroundImage: ImageBitmap? = null,
+    detectedObjects: List<DetectedObject> = emptyList()
+) {
     val strokes by viewModel.strokes.collectAsState()
     Text(text = "Loaded strokes: ${strokes.size}")
     Canvas(
@@ -308,6 +346,38 @@ fun DrawingCanvas(viewModel: DrawingScreenViewModel, backgroundImage: ImageBitma
                         )
                     }
                 }
+            }
+        }
+
+        detectedObjects.forEach { obj ->
+            val left = obj.boundingBox.left * size.width
+            val top = obj.boundingBox.top * size.height
+            val right = obj.boundingBox.right * size.width
+            val bottom = obj.boundingBox.bottom * size.height
+
+            drawRect(
+                color = Color.Red,
+                topLeft = Offset(left, top),
+                size = Size(right - left, bottom - top),
+            )
+
+            drawRect(
+                color = Color.Red,
+                topLeft = Offset(left, top - 30f),
+                size = Size(150f, 25f)
+            )
+
+            drawContext.canvas.nativeCanvas.apply {
+                drawText(
+                    "${obj.name} (${(obj.confidence * 100).toInt()}%",
+                    left +5f,
+                    top - 10f,
+                    android.graphics.Paint().apply {
+                        color = android.graphics.Color.WHITE
+                        textSize = 20f
+                        isFakeBoldText = true
+                    }
+                )
             }
         }
     }
@@ -434,55 +504,139 @@ fun exportDrawingToBitmap(
     backgroundImage: ImageBitmap? = null
 ): Bitmap {
     val strokes = viewModel.strokes.value
-    val imageBitmap = ImageBitmap(canvasSize.width.toInt(), canvasSize.height.toInt())
-    val canvas = Canvas(imageBitmap)
 
-    val drawScope = CanvasDrawScope()
-    drawScope.draw(
-        density = Density(1f),
-        layoutDirection = LayoutDirection.Ltr,
-        canvas = canvas,
-        size = canvasSize
-    ) {
-        backgroundImage?.let {
-            drawImage(it)
+    // Create a software bitmap
+    val bitmap = createBitmap(canvasSize.width.toInt(), canvasSize.height.toInt())
+
+    val canvas = android.graphics.Canvas(bitmap)
+
+    // Draw white background
+    canvas.drawColor(android.graphics.Color.WHITE)
+
+    // Convert and draw background image if present
+    backgroundImage?.let { imageBitmap ->
+        try {
+            // Convert ImageBitmap to a software bitmap
+            val backgroundBitmap = imageBitmap.asAndroidBitmap()
+            val softwareBitmap = backgroundBitmap.copy(Bitmap.Config.ARGB_8888, false)
+            canvas.drawBitmap(softwareBitmap, 0f, 0f, null)
+        } catch (e: Exception) {
+            println("DEBUG: Error drawing background image: ${e.message}")
+        }
+    }
+
+    // Draw strokes
+    strokes.forEach { stroke ->
+        val paint = android.graphics.Paint().apply {
+            color = android.graphics.Color.argb(
+                (stroke.pen.color.alpha * 255).toInt(),
+                (stroke.pen.color.red * 255).toInt(),
+                (stroke.pen.color.green * 255).toInt(),
+                (stroke.pen.color.blue * 255).toInt()
+            )
+            strokeWidth = stroke.pen.size
+            isAntiAlias = true
         }
 
-        strokes.forEach { stroke ->
-            when (stroke.pen.shape) {
-                BrushType.LINE -> {
-                    for (i in 0 until stroke.points.size - 1) {
-                        drawLine(
-                            color = stroke.pen.color,
-                            start = stroke.points[i],
-                            end = stroke.points[i + 1],
-                            strokeWidth = stroke.pen.size
-                        )
-                    }
+        when (stroke.pen.shape) {
+            BrushType.LINE -> {
+                for (i in 0 until stroke.points.size - 1) {
+                    canvas.drawLine(
+                        stroke.points[i].x,
+                        stroke.points[i].y,
+                        stroke.points[i + 1].x,
+                        stroke.points[i + 1].y,
+                        paint
+                    )
                 }
-
-                BrushType.CIRCLE -> {
-                    stroke.points.forEach { point ->
-                        drawCircle(
-                            color = stroke.pen.color,
-                            radius = stroke.pen.size,
-                            center = point
-                        )
-                    }
+            }
+            BrushType.CIRCLE -> {
+                stroke.points.forEach { point ->
+                    canvas.drawCircle(point.x, point.y, stroke.pen.size, paint)
                 }
-
-                BrushType.RECTANGLE -> {
-                    stroke.points.forEach { point ->
-                        drawRect(
-                            color = stroke.pen.color,
-                            topLeft = Offset(point.x - 8f, point.y - 8f),
-                            size = Size(stroke.pen.size, stroke.pen.size)
-                        )
-                    }
+            }
+            BrushType.RECTANGLE -> {
+                stroke.points.forEach { point ->
+                    canvas.drawRect(
+                        point.x - 8f,
+                        point.y - 8f,
+                        point.x - 8f + stroke.pen.size,
+                        point.y - 8f + stroke.pen.size,
+                        paint
+                    )
                 }
             }
         }
     }
 
-    return imageBitmap.asAndroidBitmap()
+    return bitmap
+}
+
+@Composable
+fun AnalysisResultsDialog(
+    detectedObjects: List<DetectedObject>,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "Object Detection Results",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column {
+                Text(
+                    "Found ${detectedObjects.size} objects:",
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 400.dp)
+                ) {
+                    items(detectedObjects.size) { index ->
+                        val obj = detectedObjects[index]
+                        DetectedObjectItem(obj)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close")
+            }
+        }
+    )
+}
+
+@Composable
+fun DetectedObjectItem(detectedObject: DetectedObject) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = detectedObject.name.replaceFirstChar { it.uppercase() },
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Confidence: ${(detectedObject.confidence * 100).toInt()}%",
+                    fontSize = 14.sp,
+                    color = Color.Gray
+                )
+            }
+        }
+    }
 }

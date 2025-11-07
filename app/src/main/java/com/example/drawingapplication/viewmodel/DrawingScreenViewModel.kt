@@ -1,5 +1,6 @@
 package com.example.drawingapplication.viewmodel
 
+import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -10,6 +11,7 @@ import com.example.drawingapplication.model.Pen
 import com.example.drawingapplication.model.Stroke
 import com.example.drawingapplication.room.DrawingEntity
 import com.example.drawingapplication.room.DrawingRepository
+import com.example.drawingapplication.vision.DetectedObject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,6 +25,15 @@ class DrawingScreenViewModel(private val repository: DrawingRepository) : ViewMo
     val strokes: StateFlow<List<Stroke>> = _strokes.asStateFlow()
 
     private val _currentStroke = MutableStateFlow(Stroke(emptyList(), pen.value))
+
+    private val _analysisResults = MutableStateFlow<List<DetectedObject>>(emptyList())
+    val analysisResults: StateFlow<List<DetectedObject>> = _analysisResults.asStateFlow()
+
+    private val _isAnalyzing = MutableStateFlow(false)
+    val isAnalyzing: StateFlow<Boolean> = _isAnalyzing.asStateFlow()
+
+    private val _showAnalysisResults = MutableStateFlow(false)
+    val showAnalysisResults: StateFlow<Boolean> = _showAnalysisResults.asStateFlow()
 
     fun setSize(newSize: Float) {
         _pen.value = _pen.value.copy(size = newSize)
@@ -92,6 +103,27 @@ class DrawingScreenViewModel(private val repository: DrawingRepository) : ViewMo
                 _strokes.value = strokes
             }
         }
+    }
+
+    fun analyzeImage(bitmap: Bitmap) {
+        _isAnalyzing.value = true
+        _analysisResults.value = emptyList()
+
+        viewModelScope.launch {
+            val detectedObjects = repository.analyzeImage(bitmap)
+            _analysisResults.value = detectedObjects
+            _showAnalysisResults.value = true
+            _isAnalyzing.value = false
+        }
+    }
+
+    fun clearAnalysisResults() {
+        _analysisResults.value = emptyList()
+        _showAnalysisResults.value = false
+    }
+
+    fun toggleAnalysisResults() {
+        _showAnalysisResults.value = !_showAnalysisResults.value
     }
 
 }

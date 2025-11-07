@@ -6,6 +6,13 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+val secretsFile = rootProject.file("secrets.properties")
+val secretsMap = secretsFile.readLines()
+    .map { it.split("=") }
+    .associate { it[0].trim() to it[1].trim() }
+
+val visionApiKey = secretsMap["VISION_API_KEY"]
+
 android {
     namespace = "com.example.drawingapplication"
     compileSdk = 36
@@ -18,6 +25,7 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "VISION_API_KEY", "\"$visionApiKey\"")
     }
 
     buildTypes {
@@ -40,6 +48,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -56,6 +65,7 @@ dependencies {
     implementation(libs.androidx.material3)
     implementation("androidx.navigation:navigation-compose:2.9.5")
     implementation("com.github.skydoves:colorpicker-compose:1.0.4")
+    implementation(libs.object1.detection.common)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
@@ -69,4 +79,9 @@ dependencies {
     implementation(libs.androidx.room.ktx)
 
     implementation(libs.kotlinx.serialization.json)
+
+    implementation(libs.ktor.client.core)
+    implementation(libs.ktor.client.content.negotiation)
+    implementation(libs.ktor.serialization.kotlinx.json)
+    implementation(libs.ktor.client.android)
 }

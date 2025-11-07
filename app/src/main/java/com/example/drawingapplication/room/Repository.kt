@@ -1,5 +1,7 @@
 package com.example.drawingapplication.room
 
+import android.graphics.Bitmap
+import android.util.Base64
 import com.example.drawingapplication.model.Pen
 import com.example.drawingapplication.model.Stroke
 import kotlinx.coroutines.CoroutineScope
@@ -12,12 +14,40 @@ import kotlinx.serialization.json.Json
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import com.example.drawingapplication.model.BrushType
+import com.example.drawingapplication.vision.VisionApiResponse
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.client.engine.android.Android
+import com.example.drawingapplication.BuildConfig
+import com.example.drawingapplication.vision.BoundingBox
+import com.example.drawingapplication.vision.DetectedObject
+import com.example.drawingapplication.vision.Feature
+import com.example.drawingapplication.vision.VisionApiRequest
+import com.example.drawingapplication.vision.VisionImage
+import com.example.drawingapplication.vision.VisionRequest
+import com.example.drawingapplication.vision.NormalizedVertex
+import io.ktor.client.call.body
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
+import java.io.ByteArrayOutputStream
 
 class DrawingRepository(
     private val scope: CoroutineScope,
     private val drawingDao: DrawingDao,
     private val strokeDao: StrokeDao
 ) {
+    private val client = HttpClient(Android) {
+        install(ContentNegotiation) {
+            json(Json {
+                ignoreUnknownKeys = true
+                prettyPrint = true
+            })
+        }
+    }
+
     companion object {
         @Volatile private var INSTANCE: DrawingRepository? = null
 
@@ -59,6 +89,67 @@ class DrawingRepository(
 
     suspend fun deleteDrawingAndWait(drawingId: Long) {
         deleteDrawing(drawingId)
+    }
+
+    suspend fun analyzeImage(bitmap: Bitmap): List<DetectedObject> {
+        val base64Image = bitmapToBase64(bitmap)
+
+        val request = VisionApiRequest(
+            requests = listOf(
+                VisionRequest(
+                    image = VisionImage(content = base64Image),
+                    features = listOf(Feature(type = "OBJECT_LOCALIZATION", maxResults = 10))
+                )
+            )
+        )
+        val response: VisionApiResponse = client.post("https://vision.googleapis.com/v1" +
+                "/images:annotate?key=${BuildConfig.VISION_API_KEY}") {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }.body()
+
+        val detectedObjects = processVisionResponse(response)
+        return detectedObjects
+    }
+
+    private fun processVisionResponse(response: VisionApiResponse): List<DetectedObject> {
+        val detectedObjects = mutableListOf<DetectedObject>()
+
+        response.responses?.forEach { visionResponse ->
+            visionResponse.localizedObjectAnnotations?.forEach { annotation ->
+                val boundingBox = calculateBoundingBox(annotation.boundingPoly.normalizedVertices)
+
+                detectedObjects.add(
+                    DetectedObject(
+                        name = annotation.name,
+                        confidence = annotation.score,
+                        boundingBox = boundingBox
+                    )
+                )
+            }
+
+
+        }
+
+        return detectedObjects.sortedByDescending { it.confidence }
+    }
+
+    private fun calculateBoundingBox(vertices: List<NormalizedVertex>): BoundingBox {
+        if (vertices.size < 4) return BoundingBox(0f, 0f ,1f, 1f)
+
+        val left = vertices.minOf { it.x }
+        val top = vertices.minOf { it.y }
+        val right = vertices.maxOf { it.x }
+        val bottom = vertices.maxOf { it.y }
+
+        return BoundingBox(left, top, right, bottom)
+    }
+
+    private fun bitmapToBase64(bitmap: Bitmap): String {
+        val output = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 80, output)
+        val byteArray = output.toByteArray()
+        return Base64.encodeToString(byteArray, Base64.DEFAULT)
     }
 
     // strokeEntity to stroke
