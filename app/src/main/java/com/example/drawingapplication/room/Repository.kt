@@ -33,6 +33,10 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import java.io.ByteArrayOutputStream
+import androidx.core.graphics.scale
+import androidx.privacysandbox.tools.core.model.Type
+import io.ktor.client.statement.bodyAsText
+import kotlinx.serialization.decodeFromString
 
 class DrawingRepository(
     private val scope: CoroutineScope,
@@ -92,24 +96,68 @@ class DrawingRepository(
     }
 
     suspend fun analyzeImage(bitmap: Bitmap): List<DetectedObject> {
-        val base64Image = bitmapToBase64(bitmap)
+        val resized = bitmap.scale(640, 480)
+        val base64Image = bitmapToBase64(resized)
 
-        val request = VisionApiRequest(
+        println("DEBUG: Testing Object Localization with base64 length: ${base64Image.length}")
+
+        val request1 = VisionApiRequest(
             requests = listOf(
                 VisionRequest(
                     image = VisionImage(content = base64Image),
-                    features = listOf(Feature(type = "OBJECT_LOCALIZATION", maxResults = 10))
+                    features = listOf(
+                        Feature(type = "OBJECT_LOCALIZATION", maxResults = 10)
+                    )
                 )
             )
         )
-        val response: VisionApiResponse = client.post("https://vision.googleapis.com/v1" +
-                "/images:annotate?key=${BuildConfig.VISION_API_KEY}") {
-            contentType(ContentType.Application.Json)
-            setBody(request)
-        }.body()
 
-        val detectedObjects = processVisionResponse(response)
-        return detectedObjects
+        try {
+            val response1 = client.post(
+                "https://vision.googleapis.com/v1/images:annotate?key=${BuildConfig.VISION_API_KEY}") {
+                contentType(ContentType.Application.Json)
+                setBody(request1)
+            }.bodyAsText()
+
+            println("DEBUG: Object Localization Response: $response1")
+
+            val json = Json { ignoreUnknownKeys = true }
+            val visionResponse = json.decodeFromString<VisionApiResponse>(response1)
+
+            val objects = processVisionResponse(visionResponse)
+
+            if (objects.isNotEmpty()) {
+                println("DEBUG: Success! Found ${objects.size} objects with Object Localization")
+                return objects
+            } else {
+                println("DEBUG: No objects found with Object Localization, trying Label Detection...")
+
+                val request2 = VisionApiRequest(
+                    requests = listOf(
+                        VisionRequest(
+                            image = VisionImage(content = base64Image),
+                            features = listOf(
+                                Feature(type = "LABEL_DETECTION", maxResults = 10)
+                            )
+                        )
+                    )
+                )
+
+                val response2 = client.post(
+                    "https://vision.googleapis.com/v1/images:annotate?key=${BuildConfig.VISION_API_KEY}") {
+                    contentType(ContentType.Application.Json)
+                    setBody(request2)
+                }.bodyAsText()
+
+                println("DEBUG: Label Detection Response: $response2")
+
+                val labelResponse = json.decodeFromString<VisionApiResponse>(response2)
+                return processVisionResponse(labelResponse)
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            return emptyList()
+        }
     }
 
     private fun processVisionResponse(response: VisionApiResponse): List<DetectedObject> {
@@ -121,14 +169,22 @@ class DrawingRepository(
 
                 detectedObjects.add(
                     DetectedObject(
-                        name = annotation.name,
-                        confidence = annotation.score,
+                        name = annotation.name ?: "",
+                        confidence = annotation.score ?: 0f,
                         boundingBox = boundingBox
                     )
                 )
             }
 
-
+            visionResponse.labelAnnotations?.forEach { label ->
+                detectedObjects.add(
+                    DetectedObject(
+                        name = label.description ?: "",
+                        confidence = label.score ?: 0f,
+                        boundingBox = BoundingBox(0f, 0f, 1f, 1f)
+                    )
+                )
+            }
         }
 
         return detectedObjects.sortedByDescending { it.confidence }

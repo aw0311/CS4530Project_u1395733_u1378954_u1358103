@@ -21,7 +21,7 @@ data class VisionImage(
 @Serializable
 data class Feature(
     val type: String = "OBJECT_LOCALIZATION",
-    val maxResults: Int = 10
+    val maxResults: Int = 20
 )
 
 @Serializable
@@ -31,14 +31,23 @@ data class VisionApiResponse(
 
 @Serializable
 data class VisionResponse(
-    val localizedObjectAnnotations: List<LocalizedObjectAnnotation>? = null
+    val localizedObjectAnnotations: List<LocalizedObjectAnnotation>? = null,
+    val labelAnnotations: List<LabelAnnotation>? = null
+)
+
+@Serializable
+data class LabelAnnotation(
+    val mid: String? = null,
+    val description: String? = null,
+    val score: Float? = 0f,
+    val topicality: Float? = 0f
 )
 
 @Serializable
 data class LocalizedObjectAnnotation(
-    val mid: String,
-    val name: String,
-    val score: Float,
+    val mid: String? = null,
+    val name: String? = null,
+    val score: Float? = 0f,
     val boundingPoly: BoundingPoly
 )
 
@@ -49,8 +58,8 @@ data class BoundingPoly(
 
 @Serializable
 data class NormalizedVertex(
-    val x: Float,
-    val y: Float
+    val x: Float = 0f,
+    val y: Float = 0f
 )
 
 data class DetectedObject(

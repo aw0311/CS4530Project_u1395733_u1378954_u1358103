@@ -66,6 +66,7 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.9.5")
     implementation("com.github.skydoves:colorpicker-compose:1.0.4")
     implementation(libs.object1.detection.common)
+    implementation(libs.androidx.tools.core)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
@@ -84,4 +85,5 @@ dependencies {
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.serialization.kotlinx.json)
     implementation(libs.ktor.client.android)
+
 }
