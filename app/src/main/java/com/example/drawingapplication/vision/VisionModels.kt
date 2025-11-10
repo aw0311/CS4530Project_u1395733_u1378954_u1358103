@@ -20,7 +20,7 @@ data class VisionImage(
 
 @Serializable
 data class Feature(
-    val type: String = "OBJECT_LOCALIZATION",
+    val type: String, //= "OBJECT_LOCALIZATION",
     val maxResults: Int = 20
 )
 

@@ -2,6 +2,7 @@ package com.example.drawingapplication.room
 
 import android.graphics.Bitmap
 import android.util.Base64
+import android.util.Log
 import com.example.drawingapplication.model.Pen
 import com.example.drawingapplication.model.Stroke
 import kotlinx.coroutines.CoroutineScope
@@ -112,6 +113,14 @@ class DrawingRepository(
             )
         )
 
+        // 1️⃣ Convert your request to a JSON string
+        val jsonRequestString = Json.encodeToString(request1)
+
+        // 2️⃣ Log the request in chunks
+        jsonRequestString.chunked(1000).forEachIndexed { index, chunk ->
+            Log.d("DEBUG_REQUEST_JSON", "Chunk $index:\n$chunk")
+        }
+
         try {
             val response1 = client.post(
                 "https://vision.googleapis.com/v1/images:annotate?key=${BuildConfig.VISION_API_KEY}") {
@@ -119,7 +128,12 @@ class DrawingRepository(
                 setBody(request1)
             }.bodyAsText()
 
-            println("DEBUG: Object Localization Response: $response1")
+            // Split long strings into chunks
+            response1.chunked(1000).forEach { chunk ->
+                Log.d("DEBUG", chunk)
+            }
+
+//            println("DEBUG: Object Localization Response: $response1")
 
             val json = Json { ignoreUnknownKeys = true }
             val visionResponse = json.decodeFromString<VisionApiResponse>(response1)
@@ -163,8 +177,15 @@ class DrawingRepository(
     private fun processVisionResponse(response: VisionApiResponse): List<DetectedObject> {
         val detectedObjects = mutableListOf<DetectedObject>()
 
+//        response.responses?.forEach { visionResponse ->
+//            visionResponse.localizedObjectAnnotations?.forEach { annotation ->
         response.responses?.forEach { visionResponse ->
             visionResponse.localizedObjectAnnotations?.forEach { annotation ->
+                // 🧭 Add your debug logs right here:
+                println("DEBUG: Detected object: ${annotation.name}, score=${annotation.score}")
+                annotation.boundingPoly.normalizedVertices.forEachIndexed { index, vertex ->
+                    println("DEBUG: Vertex $index: (x=${vertex.x}, y=${vertex.y})")
+                }
                 val boundingBox = calculateBoundingBox(annotation.boundingPoly.normalizedVertices)
 
                 detectedObjects.add(
@@ -201,11 +222,20 @@ class DrawingRepository(
         return BoundingBox(left, top, right, bottom)
     }
 
+//    fun BoundingBox.toCanvasRect(canvasWidth: Float, canvasHeight: Float): androidx.compose.ui.geometry.Rect {
+//        return androidx.compose.ui.geometry.Rect(
+//            left = left * canvasWidth,
+//            top = top * canvasHeight,
+//            right = right * canvasWidth,
+//            bottom = bottom * canvasHeight
+//        )
+//    }
+
     private fun bitmapToBase64(bitmap: Bitmap): String {
         val output = ByteArrayOutputStream()
         bitmap.compress(Bitmap.CompressFormat.JPEG, 80, output)
         val byteArray = output.toByteArray()
-        return Base64.encodeToString(byteArray, Base64.DEFAULT)
+        return Base64.encodeToString(byteArray, Base64.NO_WRAP)
     }
 
     // strokeEntity to stroke
