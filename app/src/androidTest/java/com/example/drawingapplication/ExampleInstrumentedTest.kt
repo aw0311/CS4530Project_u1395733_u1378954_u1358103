@@ -1,5 +1,7 @@
 package com.example.drawingapplication
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
@@ -30,7 +32,10 @@ import com.example.drawingapplication.screens.SaveDrawingDialog
 import com.example.drawingapplication.screens.SplashScreen
 import com.example.drawingapplication.viewmodel.DrawingScreenViewModel
 import com.example.drawingapplication.viewmodel.MainScreenViewModel
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -51,7 +56,7 @@ import org.junit.Rule
  * See [testing documentation](http://d.android.com/tools/testing).
  */
 @RunWith(AndroidJUnit4::class)
-class ExampleInstrumentedTest {
+class DrawingAppTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
@@ -320,6 +325,40 @@ class ExampleInstrumentedTest {
         Thread.sleep(500)
         assertTrue("Replace button click should work", true)
 
+    }
+
+
+    //ANALYZE IMAGE TESTS
+    @Test
+    fun analyzeImageHasResults() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val bitmap = BitmapFactory.decodeResource(context.resources, R.drawable.test_image)
+
+        assertNotNull(bitmap)
+
+        val result = repo.analyzeImage(bitmap)
+
+        assertTrue(result.isNotEmpty())
+    }
+
+    @Test
+    fun analyzeImageWithEmptyImageDoesNotCrash() = runBlocking {
+        val emptyBitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        val result = repo.analyzeImage(emptyBitmap)
+        assertNotNull(result)
+    }
+
+    @Test
+    fun analyzeImageResultsHaveValidData() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val bitmap = BitmapFactory.decodeResource(context.resources, R.drawable.test_image)
+        val result = repo.analyzeImage(bitmap)
+
+        assertTrue(result.isNotEmpty())
+        result.forEach {
+            assertTrue(it.confidence in 0.0f..1.0f)
+            assertTrue(it.name.isNotBlank())
+        }
     }
 
 }
