@@ -2,11 +2,7 @@ package com.example.drawingapplication.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
@@ -15,24 +11,8 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -62,9 +42,10 @@ import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileOutputStream
 import androidx.compose.ui.graphics.asAndroidBitmap
-
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
 import com.example.drawingapplication.vision.DetectedObject
 import androidx.core.graphics.createBitmap
@@ -74,12 +55,11 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, d
     LaunchedEffect(drawingName) {
         if (drawingName != null) {
             viewModel.loadDrawing(drawingName)
-
         }
     }
+
     var showColorPicker by remember { mutableStateOf(false) }
     val pen by viewModel.pen.collectAsState()
-
     val context = LocalContext.current
     var importedImageBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
 
@@ -102,12 +82,18 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, d
         }
     )
 
+    // Track canvas size
+    var canvasSizePx by remember { mutableStateOf(IntSize(0, 0)) }
+
     Column {
         DrawingCanvas(
             viewModel = viewModel,
             backgroundImage = importedImageBitmap,
-            detectedObjects = if (showAnalysisResults) analysisResults else emptyList())
-        Row (
+            detectedObjects = if (showAnalysisResults) analysisResults else emptyList(),
+            onSizeChanged = { size -> canvasSizePx = size }
+        )
+
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 8.dp),
@@ -120,6 +106,7 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, d
                     .padding(end = 8.dp)
                     .testTag("ColorPickerButton")
             ) { Text("Color") }
+
             if (showColorPicker) {
                 ColorPickerDialog(
                     viewModel = viewModel,
@@ -128,36 +115,23 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, d
             }
 
             var expanded by remember { mutableStateOf(false) }
-            Box (
-                modifier = Modifier.padding(end = 8.dp)
-            ){
-                Button(onClick = { expanded = true }) {
-                    Text("Brush")
-                }
+            Box(modifier = Modifier.padding(end = 8.dp)) {
+                Button(onClick = { expanded = true }) { Text("Brush") }
                 DropdownMenu(
                     expanded = expanded,
                     onDismissRequest = { expanded = false }
                 ) {
                     DropdownMenuItem(
                         text = { Text("Line") },
-                        onClick = {
-                            viewModel.setShape(BrushType.LINE)
-                            expanded = false
-                        }
+                        onClick = { viewModel.setShape(BrushType.LINE); expanded = false }
                     )
                     DropdownMenuItem(
                         text = { Text("Circle") },
-                        onClick = {
-                            viewModel.setShape(BrushType.CIRCLE)
-                            expanded = false
-                        }
+                        onClick = { viewModel.setShape(BrushType.CIRCLE); expanded = false }
                     )
                     DropdownMenuItem(
                         text = { Text("Rect") },
-                        onClick = {
-                            viewModel.setShape(BrushType.RECTANGLE)
-                            expanded = false
-                        }
+                        onClick = { viewModel.setShape(BrushType.RECTANGLE); expanded = false }
                     )
                 }
             }
@@ -166,16 +140,14 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, d
                 viewModel.setColor(Color.White)
                 viewModel.setShape(BrushType.CIRCLE)
                 viewModel.setSize(50f)
-            })
-            {
-                Text("Eraser")
-            }
+            }) { Text("Eraser") }
 
             Button(
                 onClick = {
+                    if (canvasSizePx.width == 0 || canvasSizePx.height == 0) return@Button
                     val bitmap = exportDrawingToBitmap(
                         viewModel = viewModel,
-                        canvasSize = Size(800f, 800f),
+                        canvasSize = Size(canvasSizePx.width.toFloat(), canvasSizePx.height.toFloat()),
                         backgroundImage = importedImageBitmap
                     )
                     viewModel.analyzeImage(bitmap)
@@ -183,11 +155,7 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, d
                 enabled = !isAnalyzing && importedImageBitmap != null,
                 modifier = Modifier.padding(start = 8.dp)
             ) {
-                if (isAnalyzing) {
-                    Text("Analyzing...")
-                } else {
-                    Text("Analyze")
-                }
+                Text(if (isAnalyzing) "Analyzing..." else "Analyze")
             }
         }
 
@@ -196,88 +164,61 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, d
                 .padding(start = 50.dp, top = 8.dp, end = 50.dp)
                 .fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
-
         ) {
-            Text(
-                text = "Brush Size: ${pen.size.toInt()}",
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
-
+            Text("Brush Size: ${pen.size.toInt()}", modifier = Modifier.padding(bottom = 8.dp))
             Slider(
                 value = pen.size,
-                onValueChange = { newSize ->
-                    viewModel.setSize(newSize)
-                },
+                onValueChange = { newSize -> viewModel.setSize(newSize) },
                 valueRange = 1f..100f,
                 steps = 0
-
             )
 
-            Row (modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 15.dp),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 15.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 var showSaveDialog by remember { mutableStateOf(false) }
 
-                Button(
-                    onClick = { showSaveDialog = true },
-                    modifier = Modifier
-                        .padding(end = 8.dp)
-                        .weight(1f)
-                ) {
+                Button(onClick = { showSaveDialog = true }, modifier = Modifier.padding(end = 8.dp).weight(1f)) {
                     Text("Save Drawing")
                 }
 
                 if (showSaveDialog) {
-                    SaveDrawingDialog(
-                        viewModel = viewModel,
-                        onDismiss = { showSaveDialog = false }
-                    )
+                    SaveDrawingDialog(viewModel = viewModel, onDismiss = { showSaveDialog = false })
                 }
 
-                Button(onClick = { onEditPushed() },
-                    modifier = Modifier
-                        .weight(1f)
-                ) {
-                    Text(
-                        text = "Edit Drawings"
-                    )
+                Button(onClick = { onEditPushed() }, modifier = Modifier.weight(1f)) {
+                    Text("Edit Drawings")
                 }
             }
 
-            Row (modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 10.dp),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Button(
                     onClick = {
+                        if (canvasSizePx.width == 0 || canvasSizePx.height == 0) return@Button
                         val bitmap = exportDrawingToBitmap(
                             viewModel = viewModel,
-                            canvasSize = Size(800f, 800f),
+                            canvasSize = Size(canvasSizePx.width.toFloat(), canvasSizePx.height.toFloat()),
                             backgroundImage = importedImageBitmap
                         )
-
-                        // Share the bitmap
                         shareBitmap(context, bitmap)
                     },
-                    modifier = Modifier
-                        .padding(end = 8.dp)
-                        .weight(1f)
-                ) {
-                    Text("Share")
-                }
+                    modifier = Modifier.padding(end = 8.dp).weight(1f)
+                ) { Text("Share") }
 
                 Button(
                     onClick = { importImageLauncher.launch("image/*") },
-                    modifier = Modifier
-                        .weight(1f)
-                ) {
-                    Text("Import")
-                }
+                    modifier = Modifier.weight(1f)
+                ) { Text("Import") }
             }
         }
     }
@@ -294,7 +235,8 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, d
 fun DrawingCanvas(
     viewModel: DrawingScreenViewModel,
     backgroundImage: ImageBitmap? = null,
-    detectedObjects: List<DetectedObject> = emptyList()
+    detectedObjects: List<DetectedObject> = emptyList(),
+    onSizeChanged: (IntSize) -> Unit
 ) {
     val strokes by viewModel.strokes.collectAsState()
     Text(text = "Loaded strokes: ${strokes.size}")
@@ -305,46 +247,31 @@ fun DrawingCanvas(
             .border(2.dp, Color.Black)
             .clipToBounds()
             .background(Color.White)
+            .onGloballyPositioned { layoutCoordinates ->
+                onSizeChanged(layoutCoordinates.size)
+            }
             .pointerInput(Unit) {
                 detectDragGestures(
-                    onDragStart = { offset ->
-                        viewModel.startDrag(offset)
-                    },
-                    onDrag = { change, _ ->
-                        change.consume()
-                        viewModel.onDrag(change)
-                    },
+                    onDragStart = { offset -> viewModel.startDrag(offset) },
+                    onDrag = { change, _ -> change.consume(); viewModel.onDrag(change) },
                     onDragEnd = { viewModel.endDrag() }
                 )
             }
     ){
-    backgroundImage?.let {
-        drawImage(
-            image = it,
-            dstSize = size.toIntSize()
-        )
-    }
+        backgroundImage?.let {
+            drawImage(image = it, dstSize = size.toIntSize())
+        }
 
         strokes.forEach { stroke ->
             when (stroke.pen.shape) {
-                BrushType.LINE -> {
-                    for (i in 0 until stroke.points.size - 1) {
-                        drawLine(stroke.pen.color, stroke.points[i], stroke.points[i + 1], strokeWidth = stroke.pen.size)
-                    }
+                BrushType.LINE -> for (i in 0 until stroke.points.size - 1) {
+                    drawLine(stroke.pen.color, stroke.points[i], stroke.points[i + 1], strokeWidth = stroke.pen.size)
                 }
-                BrushType.CIRCLE -> {
-                    stroke.points.forEach { point ->
-                        drawCircle(stroke.pen.color, radius = stroke.pen.size, center = point)
-                    }
+                BrushType.CIRCLE -> stroke.points.forEach { point ->
+                    drawCircle(stroke.pen.color, radius = stroke.pen.size, center = point)
                 }
-                BrushType.RECTANGLE -> {
-                    stroke.points.forEach { point ->
-                        drawRect(
-                            stroke.pen.color,
-                            topLeft = Offset(point.x - 8f, point.y - 8f),
-                            size = Size(stroke.pen.size, stroke.pen.size)
-                        )
-                    }
+                BrushType.RECTANGLE -> stroke.points.forEach { point ->
+                    drawRect(stroke.pen.color, topLeft = Offset(point.x - 8f, point.y - 8f), size = Size(stroke.pen.size, stroke.pen.size))
                 }
             }
         }
@@ -355,22 +282,13 @@ fun DrawingCanvas(
             val right = obj.boundingBox.right * size.width
             val bottom = obj.boundingBox.bottom * size.height
 
-            drawRect(
-                color = Color.Red,
-                topLeft = Offset(left, top),
-                size = Size(right - left, bottom - top),
-            )
-
-            drawRect(
-                color = Color.Red,
-                topLeft = Offset(left, top - 30f),
-                size = Size(150f, 25f)
-            )
+            drawRect(color = Color.Red, topLeft = Offset(left, top), size = Size(right - left, bottom - top))
+            drawRect(color = Color.Red, topLeft = Offset(left, top - 30f), size = Size(150f, 25f))
 
             drawContext.canvas.nativeCanvas.apply {
                 drawText(
                     "${obj.name} (${(obj.confidence * 100).toInt()}%",
-                    left +5f,
+                    left + 5f,
                     top - 10f,
                     android.graphics.Paint().apply {
                         color = android.graphics.Color.WHITE

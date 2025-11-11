@@ -222,15 +222,6 @@ class DrawingRepository(
         return BoundingBox(left, top, right, bottom)
     }
 
-//    fun BoundingBox.toCanvasRect(canvasWidth: Float, canvasHeight: Float): androidx.compose.ui.geometry.Rect {
-//        return androidx.compose.ui.geometry.Rect(
-//            left = left * canvasWidth,
-//            top = top * canvasHeight,
-//            right = right * canvasWidth,
-//            bottom = bottom * canvasHeight
-//        )
-//    }
-
     private fun bitmapToBase64(bitmap: Bitmap): String {
         val output = ByteArrayOutputStream()
         bitmap.compress(Bitmap.CompressFormat.JPEG, 80, output)
