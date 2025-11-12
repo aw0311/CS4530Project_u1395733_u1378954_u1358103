@@ -67,7 +67,7 @@ fun MainScreen(viewModel: MainScreenViewModel, onNewDrawing: () -> Unit, drawing
             .fillMaxSize()
     ) {
         Row (
-            modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End
+            modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center
         ) {
             Button(onClick = { onNewDrawing() }) { Text("Create New Drawing") }
         }
@@ -99,12 +99,6 @@ fun MainScreen(viewModel: MainScreenViewModel, onNewDrawing: () -> Unit, drawing
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Button(onClick = {
-                        onDrawingClick(drawing.name)
-                    }) { Text("Edit")}
-
-                    Spacer(modifier = Modifier.weight(1f))
-
                     Text(
                         text = drawing.name,
                         fontSize = 30.sp,
@@ -114,13 +108,22 @@ fun MainScreen(viewModel: MainScreenViewModel, onNewDrawing: () -> Unit, drawing
 
                     Spacer(modifier = Modifier.weight(1f))
 
-                    Button(
-                        onClick = {
-                            drawingToDelete = drawing
-                            showDeleteDialog = true
-                        }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Delete")
+                        Button(onClick = { onDrawingClick(drawing.name) }) {
+                            Text("Edit")
+                        }
+
+                        Button(
+                            onClick = {
+                                drawingToDelete = drawing
+                                showDeleteDialog = true
+                            }
+                        ) {
+                            Text("Delete")
+                        }
                     }
                 }
             }

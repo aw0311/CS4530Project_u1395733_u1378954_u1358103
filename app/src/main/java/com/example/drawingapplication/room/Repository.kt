@@ -113,10 +113,8 @@ class DrawingRepository(
             )
         )
 
-        // 1️⃣ Convert your request to a JSON string
         val jsonRequestString = Json.encodeToString(request1)
 
-        // 2️⃣ Log the request in chunks
         jsonRequestString.chunked(1000).forEachIndexed { index, chunk ->
             Log.d("DEBUG_REQUEST_JSON", "Chunk $index:\n$chunk")
         }
@@ -133,7 +131,6 @@ class DrawingRepository(
                 Log.d("DEBUG", chunk)
             }
 
-//            println("DEBUG: Object Localization Response: $response1")
 
             val json = Json { ignoreUnknownKeys = true }
             val visionResponse = json.decodeFromString<VisionApiResponse>(response1)
@@ -177,11 +174,9 @@ class DrawingRepository(
     private fun processVisionResponse(response: VisionApiResponse): List<DetectedObject> {
         val detectedObjects = mutableListOf<DetectedObject>()
 
-//        response.responses?.forEach { visionResponse ->
-//            visionResponse.localizedObjectAnnotations?.forEach { annotation ->
+
         response.responses?.forEach { visionResponse ->
             visionResponse.localizedObjectAnnotations?.forEach { annotation ->
-                // 🧭 Add your debug logs right here:
                 println("DEBUG: Detected object: ${annotation.name}, score=${annotation.score}")
                 annotation.boundingPoly.normalizedVertices.forEachIndexed { index, vertex ->
                     println("DEBUG: Vertex $index: (x=${vertex.x}, y=${vertex.y})")

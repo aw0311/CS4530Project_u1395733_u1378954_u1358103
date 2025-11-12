@@ -361,4 +361,26 @@ class DrawingAppTest {
         }
     }
 
+    @Test
+    fun analyzeImageIsConsistent() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val bitmap = BitmapFactory.decodeResource(context.resources, R.drawable.test_image)
+
+        val result1 = repo.analyzeImage(bitmap)
+        val result2 = repo.analyzeImage(bitmap)
+
+        assertEquals(result1.size, result2.size)
+        assertEquals(result1.first().name, result2.first().name)
+    }
+
+    @Test
+    fun analyzeImageResultsAreSortedCorrectly() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val bitmap = BitmapFactory.decodeResource(context.resources, R.drawable.test_image)
+        val result = repo.analyzeImage(bitmap)
+
+        val confidences = result.map { it.confidence }
+        assertTrue(confidences == confidences.sortedDescending())
+    }
+
 }
