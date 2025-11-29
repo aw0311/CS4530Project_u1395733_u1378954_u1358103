@@ -8,7 +8,8 @@ data class DrawingEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val timestamp: Long,
-//    val filePath: String? = null
+    val userId: String? = null,
+    val userEmail: String? = null
 )
 
 @Entity(tableName = "strokes")

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -18,6 +19,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -29,10 +31,22 @@ import com.example.drawingapplication.room.DrawingEntity
 import com.example.drawingapplication.viewmodel.MainScreenViewModel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
+import com.example.drawingapplication.authentication.AuthManager
+import android.util.Log
 
 @Composable
-fun MainScreen(viewModel: MainScreenViewModel, onNewDrawing: () -> Unit, drawings: List<DrawingEntity>, onDrawingClick: (String) -> Unit = {},) {
+fun MainScreen(
+    viewModel: MainScreenViewModel,
+    onNewDrawing: () -> Unit,
+    onDrawingClick: (String) -> Unit = {},
+    onSignOut: () -> Unit = {}
+) {
+    val authManager = remember { AuthManager() }
+    val userDrawings by viewModel.userDrawings.collectAsState()
+    val currentUser by authManager.currentUser.collectAsState()
+
     var showDeleteDialog by remember { mutableStateOf(false) }
     var drawingToDelete by remember { mutableStateOf<DrawingEntity?>(null) }
 
@@ -63,9 +77,32 @@ fun MainScreen(viewModel: MainScreenViewModel, onNewDrawing: () -> Unit, drawing
 
     Column(
         modifier = Modifier
-            .padding(top = 110.dp, end = 10.dp)
+            .padding(top = 110.dp, end = 10.dp, start = 10.dp)
             .fillMaxSize()
     ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = currentUser?.email ?: "Please sign in",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(start = 15.dp)
+            )
+
+            Button(onClick = {
+                authManager.signOut()
+                onSignOut()
+            },
+                modifier = Modifier.padding(end = 15.dp)) {
+                Text("Sign Out")
+            }
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
         Row (
             modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center
         ) {
@@ -73,56 +110,94 @@ fun MainScreen(viewModel: MainScreenViewModel, onNewDrawing: () -> Unit, drawing
         }
 
         Text(
-            text = "SAVED DRAWINGS",
+            text = "MY DRAWINGS",
             fontSize = 40.sp,
             fontWeight = FontWeight.Bold,
             modifier = Modifier
-            .padding(top = 20.dp)
-            .align(Alignment.CenterHorizontally)
+                .padding(top = 20.dp)
+                .align(Alignment.CenterHorizontally)
         )
 
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
-        ) {
-            items(drawings) { drawing ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .border(
-                            width = 2.dp,
-                            color = Color.Gray,
-                            shape = RoundedCornerShape(8.dp)
-                        )
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+
+        if (currentUser == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Please sign in to view your drawings",
+                    fontSize = 18.sp,
+                    color = Color.Gray
+                )
+            }
+        } else if (userDrawings.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = drawing.name,
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.align(Alignment.CenterVertically)
+                        text = "No drawings yet.",
+                        fontSize = 18.sp,
+                        color = Color.Gray
                     )
-
-                    Spacer(modifier = Modifier.weight(1f))
-
+                    Text(
+                        text = "Create a new drawing to get started!",
+                        fontSize = 14.sp,
+                        color = Color.Gray,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp)
+            ) {
+                items(userDrawings) { drawing ->
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(
+                                width = 2.dp,
+                                color = Color.Gray,
+                                shape = RoundedCornerShape(8.dp)
+                            )
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Button(onClick = { onDrawingClick(drawing.name) }) {
-                            Text("Edit")
+                        Column(
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = drawing.name,
+                                fontSize = 30.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
 
-                        Button(
-                            onClick = {
-                                drawingToDelete = drawing
-                                showDeleteDialog = true
-                            }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Delete")
+                            Button(onClick = { onDrawingClick(drawing.name) }) {
+                                Text("Edit")
+                            }
+
+                            Button(
+                                onClick = {
+                                    drawingToDelete = drawing
+                                    showDeleteDialog = true
+                                }
+                            ) {
+                                Text("Delete")
+                            }
                         }
                     }
                 }
@@ -130,4 +205,3 @@ fun MainScreen(viewModel: MainScreenViewModel, onNewDrawing: () -> Unit, drawing
         }
     }
 }
-

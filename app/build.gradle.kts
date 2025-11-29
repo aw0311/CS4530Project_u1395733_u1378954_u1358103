@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.google.services)
 }
 
 val secretsFile = rootProject.file("secrets.properties")
@@ -86,4 +87,10 @@ dependencies {
     implementation(libs.ktor.serialization.kotlinx.json)
     implementation(libs.ktor.client.android)
 
+    implementation(libs.navigation.compose)
+
+    implementation(platform(libs.firebase.bom))          // BOM must come before Firebase libs
+    implementation(libs.firebase.auth)                   // Firebase Auth KTX
+    implementation(libs.firebase.analytics)              // optional
+    implementation(libs.coroutines.play.services)        // coroutine support for Firebase
 }

@@ -17,13 +17,16 @@ import com.example.drawingapplication.screens.SplashScreen
 import com.example.drawingapplication.ui.theme.DrawingAppTheme
 import com.example.drawingapplication.viewmodel.DrawingScreenViewModel
 import com.example.drawingapplication.screens.DrawingScreen
+import com.example.drawingapplication.screens.LoginScreen
 import com.example.drawingapplication.screens.MainScreen
 import com.example.drawingapplication.viewmodel.MainScreenViewModel
 import com.example.drawingapplication.viewmodel.MainScreenViewModelFactory
 
 class MainActivity : ComponentActivity() {
     private lateinit var drawViewModel: DrawingScreenViewModel
-    private val mainViewModel: MainScreenViewModel by viewModels()
+    private val mainViewModel: MainScreenViewModel by viewModels {
+        MainScreenViewModelFactory((application as DrawingApplication).repository)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,8 +34,6 @@ class MainActivity : ComponentActivity() {
 
         val repository = (application as DrawingApplication).repository
         drawViewModel = DrawingScreenViewModel(repository)
-        val factory = MainScreenViewModelFactory(repository)
-        val mainViewModel: MainScreenViewModel by viewModels { factory }
 
         setContent {
             DrawingAppTheme() {
@@ -49,23 +50,33 @@ fun AppNavigation(drawViewModel: DrawingScreenViewModel, mainViewModel: MainScre
     NavHost(navController = navController, startDestination = "splash") {
         composable("splash") {
             SplashScreen(onSplashFinished = {
-                navController.navigate("main") {
+                navController.navigate("login") {
                     popUpTo("splash") { inclusive = true }
                 }
             })
         }
+        composable("login") {
+            LoginScreen(
+                onLoginSuccess = {
+                    navController.navigate("main") {
+                        popUpTo("login") { inclusive = true }
+                    }
+                }
+            )
+        }
+
         composable("main") {
-            val drawings by mainViewModel.allDrawings.collectAsState()
 
             MainScreen(
-                mainViewModel, onNewDrawing = {
-                    navController.navigate("drawing") {
-                        popUpTo("main") { inclusive = true }
-                    }
-                },
-                drawings = drawings,
+                viewModel = mainViewModel,
+                onNewDrawing = { navController.navigate("drawing") },
                 onDrawingClick = { drawingName ->
                     navController.navigate("drawing/${drawingName}")
+                },
+                onSignOut = {
+                    navController.navigate("login") {
+                        popUpTo("main") { inclusive = true }
+                    }
                 }
             )
         }
@@ -80,6 +91,12 @@ fun AppNavigation(drawViewModel: DrawingScreenViewModel, mainViewModel: MainScre
 
         composable("drawing/{drawingName}") { backStackEntry ->
             val drawingName = backStackEntry.arguments?.getString("drawingName")
+
+            LaunchedEffect(drawingName) {
+                if (drawingName != null) {
+                    drawViewModel.loadDrawing(drawingName)
+                }
+            }
 
             DrawingScreen(
                 drawViewModel,

@@ -67,33 +67,32 @@ class DrawingRepository(
 
     fun getAllDrawings(): Flow<List<DrawingEntity>> = drawingDao.getAllDrawings()
 
-
     suspend fun getStrokesForDrawing(drawingId: Long): List<Stroke> {
         val strokeEntities = strokeDao.getStrokesForDrawing(drawingId)
         return strokeEntities.map { it.toStroke() }
     }
 
-    suspend fun getDrawingByName(name: String): DrawingEntity? = withContext(Dispatchers.IO) {
-        drawingDao.getDrawingByName(name)
-    }
-
-    suspend fun saveDrawing(drawing: DrawingEntity, strokes: List<Stroke>) = withContext(Dispatchers.IO) {
+    // Save the current user's drawing
+    suspend fun saveUserDrawing(drawing: DrawingEntity, strokes: List<Stroke>) = withContext(Dispatchers.IO) {
         val drawingId = drawingDao.saveDrawing(drawing)
         val strokeEntities = strokes.map { it.toEntity(drawingId) }
         strokeDao.saveStrokes(strokeEntities)
     }
 
-    suspend fun deleteDrawing(drawingId: Long) = withContext(Dispatchers.IO) {
-        strokeDao.deleteStrokesForDrawing(drawingId)
-        drawingDao.deleteDrawingById(drawingId)
+    // Delete the current user's drawing
+    suspend fun deleteUserDrawing(drawingId: Long, userId: String) = withContext(Dispatchers.IO) {
+        val drawing = drawingDao.getDrawingById(drawingId)
+        if (drawing?.userId == userId) {
+            strokeDao.deleteStrokesForDrawing(drawingId)
+            drawingDao.deleteDrawingById(drawingId)
+        } else {
+            throw SecurityException("User not authorized to delete this drawing")
+        }
     }
 
-    suspend fun saveDrawingAndWait(drawing: DrawingEntity, strokes: List<Stroke>) {
-        saveDrawing(drawing, strokes)
-    }
-
-    suspend fun deleteDrawingAndWait(drawingId: Long) {
-        deleteDrawing(drawingId)
+    // Get the current user's drawing by name and userId
+    suspend fun getDrawingByNameForUser(name: String, userId: String): DrawingEntity? = withContext(Dispatchers.IO) {
+        drawingDao.getDrawingByNameAndUser(name, userId)
     }
 
     suspend fun analyzeImage(bitmap: Bitmap): List<DetectedObject> {

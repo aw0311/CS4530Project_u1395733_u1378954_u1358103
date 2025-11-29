@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.drawingapplication.authentication.AuthManager
 import com.example.drawingapplication.model.BrushType
 import com.example.drawingapplication.model.Pen
 import com.example.drawingapplication.model.Stroke
@@ -17,7 +18,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-class DrawingScreenViewModel(private val repository: DrawingRepository) : ViewModel() {
+class DrawingScreenViewModel(
+    private val repository: DrawingRepository,
+    private val authManager: AuthManager = AuthManager()
+) : ViewModel() {
     private val _pen = MutableStateFlow(Pen(Color(0xFF000000), 10f, BrushType.LINE))
     val pen: StateFlow<Pen> = _pen.asStateFlow()
 
@@ -73,22 +77,31 @@ class DrawingScreenViewModel(private val repository: DrawingRepository) : ViewMo
         overwrite: Boolean = false,
         onResult: (ResultType) -> Unit
     ) {
+        if (!authManager.isUserLoggedIn) {
+            onResult(ResultType.ERROR)
+            return
+        }
+
         viewModelScope.launch {
-            val existingDrawing = repository.getDrawingByName(name)
+            val existingDrawing = repository.getDrawingByNameForUser(name,
+                authManager.currentUserId)
             if (existingDrawing != null && !overwrite) {
                 onResult(ResultType.EXISTS)
                 return@launch
             }
 
             if (existingDrawing != null && overwrite) {
-                repository.deleteDrawing(existingDrawing.id)
+                repository.deleteUserDrawing(existingDrawing.id,
+                    authManager.currentUserId)
             }
 
             val drawing = DrawingEntity(
                 name = name,
-                timestamp = System.currentTimeMillis()
+                timestamp = System.currentTimeMillis(),
+                userId = authManager.currentUserId,
+                userEmail = authManager.currentUserEmail
             )
-            repository.saveDrawing(drawing, _strokes.value)
+            repository.saveUserDrawing(drawing, _strokes.value)
             onResult(ResultType.SUCCESS)
         }
     }
@@ -96,8 +109,11 @@ class DrawingScreenViewModel(private val repository: DrawingRepository) : ViewMo
     enum class ResultType { SUCCESS, EXISTS, ERROR }
 
     fun loadDrawing(drawingName: String) {
+        if (!authManager.isUserLoggedIn) return
+
         viewModelScope.launch {
-            val drawing = repository.getDrawingByName(drawingName)
+            val drawing = repository.getDrawingByNameForUser(drawingName,
+                authManager.currentUserId)
             if (drawing != null) {
                 val strokes = repository.getStrokesForDrawing(drawing.id)
                 _strokes.value = strokes
