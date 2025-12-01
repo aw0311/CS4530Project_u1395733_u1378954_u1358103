@@ -40,6 +40,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import com.example.drawingapplication.authentication.AuthManager
 import android.util.Log
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -48,6 +54,9 @@ import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import com.example.drawingapplication.datamodels.CloudDrawing
@@ -200,6 +209,8 @@ fun MainScreen(
             )
         }
 
+        Spacer(modifier = Modifier.height(20.dp))
+
         // Cloud Drawings Section
         if (currentUser != null) {
             CloudDrawingsSection(
@@ -212,6 +223,8 @@ fun MainScreen(
                 },
                 modifier = Modifier.padding(top = 20.dp)
             )
+
+            Spacer(modifier = Modifier.height(20.dp))
         }
 
         // Local Drawings Section
@@ -223,8 +236,7 @@ fun MainScreen(
             onDeleteClick = { drawing ->
                 drawingToDelete = drawing
                 showDeleteDialog = true
-            },
-            modifier = Modifier.padding(top = 20.dp)
+            }
         )
     }
 }
@@ -336,69 +348,89 @@ fun CloudDrawingsSection(
     onDeleteClick: (CloudDrawing) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier) {
-        Text(
-            text = "MY CLOUD DRAWINGS",
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .align(Alignment.CenterHorizontally)
-        )
+    var isExpanded by remember { mutableStateOf(true) } // Default to expanded
 
-        if (isLoadingCloud && cloudDrawings.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator()
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Loading cloud drawings...")
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .clickable { isExpanded = !isExpanded },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = if (isExpanded) "Collapse" else "Expand",
+                modifier = Modifier.padding(end = 8.dp)
+            )
+            Text(
+                text = "MY CLOUD DRAWINGS (${cloudDrawings.size})",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        AnimatedVisibility(
+            visible = isExpanded,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
+        ) {
+            if (isLoadingCloud && cloudDrawings.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator()
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text("Loading cloud drawings...")
+                    }
                 }
-            }
-        } else if (cloudDrawings.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        imageVector = Icons.Default.CloudOff,
-                        contentDescription = "No cloud drawings",
-                        tint = Color.Gray,
-                        modifier = Modifier.size(48.dp)
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "No cloud drawings yet",
-                        fontSize = 16.sp,
-                        color = Color.Gray
-                    )
-                    Text(
-                        text = "Save drawings to cloud from the drawing screen",
-                        fontSize = 12.sp,
-                        color = Color.Gray
-                    )
+            } else if (cloudDrawings.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            imageVector = Icons.Default.CloudOff,
+                            contentDescription = "No cloud drawings",
+                            tint = Color.Gray,
+                            modifier = Modifier.size(48.dp)
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "No cloud drawings yet",
+                            fontSize = 16.sp,
+                            color = Color.Gray
+                        )
+                        Text(
+                            text = "Save drawings to cloud from the drawing screen",
+                            fontSize = 12.sp,
+                            color = Color.Gray
+                        )
+                    }
                 }
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(cloudDrawings) { cloudDrawing ->
-                    CloudDrawingItem(
-                        cloudDrawing = cloudDrawing,
-                        onEditClick = { onEditClick(cloudDrawing.name) },
-                        onDeleteClick = { onDeleteClick(cloudDrawing) }
-                    )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .heightIn(max = 400.dp), // Limit height when expanded
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(cloudDrawings) { cloudDrawing ->
+                        CloudDrawingItem(
+                            cloudDrawing = cloudDrawing,
+                            onEditClick = { onEditClick(cloudDrawing.name) },
+                            onDeleteClick = { onDeleteClick(cloudDrawing) }
+                        )
+                    }
                 }
             }
         }
@@ -414,73 +446,93 @@ fun LocalDrawingsSection(
     onDeleteClick: (DrawingEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier) {
-        Text(
-            text = "MY LOCAL DRAWINGS",
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .align(Alignment.CenterHorizontally)
-        )
+    var isExpanded by remember { mutableStateOf(true) } // Default to expanded
 
-        if (currentUser == null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        imageVector = Icons.Default.CloudOff,
-                        contentDescription = "Please sign in",
-                        tint = Color.Gray,
-                        modifier = Modifier.size(48.dp)
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Please sign in to view your drawings",
-                        fontSize = 16.sp,
-                        color = Color.Gray
-                    )
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .clickable { isExpanded = !isExpanded },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = if (isExpanded) "Collapse" else "Expand",
+                modifier = Modifier.padding(end = 8.dp)
+            )
+            Text(
+                text = "MY LOCAL DRAWINGS (${userDrawings.size})",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        AnimatedVisibility(
+            visible = isExpanded,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
+        ) {
+            if (currentUser == null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            imageVector = Icons.Default.CloudOff,
+                            contentDescription = "Please sign in",
+                            tint = Color.Gray,
+                            modifier = Modifier.size(48.dp)
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Please sign in to view your drawings",
+                            fontSize = 16.sp,
+                            color = Color.Gray
+                        )
+                    }
                 }
-            }
-        } else if (userDrawings.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "No drawings yet.",
-                        fontSize = 16.sp,
-                        color = Color.Gray
-                    )
-                    Text(
-                        text = "Create a new drawing to get started!",
-                        fontSize = 12.sp,
-                        color = Color.Gray,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
+            } else if (userDrawings.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "No drawings yet.",
+                            fontSize = 16.sp,
+                            color = Color.Gray
+                        )
+                        Text(
+                            text = "Create a new drawing to get started!",
+                            fontSize = 12.sp,
+                            color = Color.Gray,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
                 }
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(userDrawings) { drawing ->
-                    LocalDrawingItem(
-                        drawing = drawing,
-                        cloudDrawings = cloudDrawings,
-                        onEditClick = { onEditClick(drawing.name) },
-                        onDeleteClick = { onDeleteClick(drawing) }
-                    )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .heightIn(max = 400.dp), // Limit height when expanded
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(userDrawings) { drawing ->
+                        LocalDrawingItem(
+                            drawing = drawing,
+                            cloudDrawings = cloudDrawings,
+                            onEditClick = { onEditClick(drawing.name) },
+                            onDeleteClick = { onDeleteClick(drawing) }
+                        )
+                    }
                 }
             }
         }
@@ -576,6 +628,13 @@ fun LocalDrawingItem(
                     imageVector = Icons.Default.CloudDone,
                     contentDescription = "In Cloud",
                     tint = Color.Green,
+                    modifier = Modifier.padding(end = 12.dp)
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Default.Storage,
+                    contentDescription = "Local Only",
+                    tint = Color.Gray,
                     modifier = Modifier.padding(end = 12.dp)
                 )
             }

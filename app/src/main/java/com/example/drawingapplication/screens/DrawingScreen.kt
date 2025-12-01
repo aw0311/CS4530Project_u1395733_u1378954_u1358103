@@ -168,7 +168,7 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, d
 
         Column(
             modifier = Modifier
-                .padding(start = 50.dp, top = 8.dp, end = 50.dp)
+                .padding(start = 15.dp, top = 8.dp, end = 15.dp)
                 .fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -190,7 +190,7 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, d
                 var showSaveDialog by remember { mutableStateOf(false) }
 
                 Button(onClick = { showSaveDialog = true },
-                    modifier = Modifier.weight(1f)) {
+                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
                     Text("Local Save", fontSize = 12.sp)
                 }
 
@@ -204,13 +204,14 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, d
                             showCloudSaveDialog = true
                         }
                     },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
                     enabled = authManager.isUserLoggedIn && canvasSizePx.width > 0
                 ) {
                     Text("Cloud Save", fontSize = 12.sp)
                 }
 
-                Button(onClick = { onEditPushed() }, modifier = Modifier.weight(1f)) {
+                Button(onClick = { onEditPushed() },
+                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
                     Text("Gallery", fontSize = 12.sp)
                 }
 
@@ -241,12 +242,14 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, d
                         )
                         shareBitmap(context, bitmap)
                     },
-                    modifier = Modifier.padding(end = 8.dp).weight(1f)
+                    modifier = Modifier
+                        .padding(horizontal = 4.dp)
+                        .weight(1f)
                 ) { Text("Share") }
 
                 Button(
                     onClick = { importImageLauncher.launch("image/*") },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
                 ) { Text("Import") }
             }
         }
@@ -439,7 +442,10 @@ fun SaveToCloudDialog(
     var showOverwriteDialog by remember { mutableStateOf(false) }
 
     fun trySave(overwrite: Boolean = false) {
-        if (canvasSize.width == 0 || canvasSize.height == 0) return
+        if (canvasSize.width == 0 || canvasSize.height == 0) {
+            onDismiss()
+            return
+        }
 
         val bitmap = exportDrawingToBitmap(
             viewModel = viewModel,
@@ -448,12 +454,21 @@ fun SaveToCloudDialog(
         )
 
         viewModel.saveCurrentDrawingToCloud(drawingName, bitmap, overwrite) { result ->
+
             when (result) {
-                DrawingScreenViewModel.ResultType.SUCCESS -> onDismiss()
-                DrawingScreenViewModel.ResultType.EXISTS -> showOverwriteDialog = true
-                else -> {}
+                DrawingScreenViewModel.ResultType.SUCCESS -> {
+                    println("Cloud save initiated successfully.")
+                }
+                DrawingScreenViewModel.ResultType.EXISTS -> {
+                    println("Drawing exists - overwrite was chosen.")
+                }
+                DrawingScreenViewModel.ResultType.ERROR -> {
+                    println("Error saving to cloud")
+                }
             }
         }
+
+        onDismiss()
     }
 
     if (showOverwriteDialog) {

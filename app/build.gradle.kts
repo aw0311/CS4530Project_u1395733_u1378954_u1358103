@@ -68,6 +68,7 @@ dependencies {
     implementation("com.github.skydoves:colorpicker-compose:1.0.4")
     implementation(libs.object1.detection.common)
     implementation(libs.androidx.tools.core)
+    implementation(libs.androidx.animation)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

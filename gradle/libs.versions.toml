@@ -25,6 +25,7 @@ firebaseFirestoreKtx = "26.0.2"
 firebase-bom = "32.7.4"
 firebase-firestore = "24.10.2"
 firebase-storage = "20.3.0"
+animation = "1.9.5"
 
 
 [libraries]
@@ -64,6 +65,7 @@ firebase-firestore = { group = "com.google.firebase", name = "firebase-firestore
 firebase-storage = { group = "com.google.firebase", name = "firebase-storage-ktx" }
 firebase-analytics = { group = "com.google.firebase", name = "firebase-analytics-ktx" }
 coroutines-play-services = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-play-services", version = "1.7.3" }
+androidx-animation = { group = "androidx.compose.animation", name = "animation", version.ref = "animation" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
