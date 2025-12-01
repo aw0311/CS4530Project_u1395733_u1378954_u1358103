@@ -8,7 +8,7 @@ import androidx.room.Query
 import androidx.room.RoomDatabase
 import kotlinx.coroutines.flow.Flow
 
-@Database(entities = [DrawingEntity::class, StrokeEntity::class], version = 2)
+@Database(entities = [DrawingEntity::class, StrokeEntity::class], version = 3)
 //@TypeConverters(Converters::class)
 abstract class DrawingDatabase : RoomDatabase() {
     abstract fun drawingDao(): DrawingDao

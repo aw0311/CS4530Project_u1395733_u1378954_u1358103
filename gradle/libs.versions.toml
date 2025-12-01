@@ -21,7 +21,10 @@ firebaseAuth = "23.0.0"
 coroutinesPlayServices = "1.7.3"
 navigation = "2.7.2"
 googleServices = "4.4.2"
-firebase-bom = "33.2.0"
+firebaseFirestoreKtx = "26.0.2"
+firebase-bom = "32.7.4"
+firebase-firestore = "24.10.2"
+firebase-storage = "20.3.0"
 
 
 [libraries]
@@ -55,11 +58,12 @@ object1-detection-common = { group = "com.google.mlkit", name = "object-detectio
 androidx-tools-core = { group = "androidx.privacysandbox.tools", name = "tools-core", version.ref = "toolsCore" }
 navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigation" }
 
-firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebase-bom" }
-firebase-auth = { module = "com.google.firebase:firebase-auth-ktx" }
-firebase-analytics = { module = "com.google.firebase:firebase-analytics" }
-coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutinesPlayServices" }
-
+firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebase-bom" }
+firebase-auth = { group = "com.google.firebase", name = "firebase-auth-ktx" }
+firebase-firestore = { group = "com.google.firebase", name = "firebase-firestore-ktx" }
+firebase-storage = { group = "com.google.firebase", name = "firebase-storage-ktx" }
+firebase-analytics = { group = "com.google.firebase", name = "firebase-analytics-ktx" }
+coroutines-play-services = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-play-services", version = "1.7.3" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
@@ -68,5 +72,3 @@ ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }
-
-

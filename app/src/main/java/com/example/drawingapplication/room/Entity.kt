@@ -9,7 +9,10 @@ data class DrawingEntity(
     val name: String,
     val timestamp: Long,
     val userId: String? = null,
-    val userEmail: String? = null
+    val userEmail: String? = null,
+    val cloudDocumentId: String? = null,
+    val cloudImageUrl: String? = null,
+    val isSynced: Boolean = false
 )
 
 @Entity(tableName = "strokes")

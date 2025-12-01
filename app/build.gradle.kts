@@ -68,6 +68,7 @@ dependencies {
     implementation("com.github.skydoves:colorpicker-compose:1.0.4")
     implementation(libs.object1.detection.common)
     implementation(libs.androidx.tools.core)
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
@@ -76,12 +77,15 @@ dependencies {
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
 
+    // Room Database
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.room.common)
     implementation(libs.androidx.room.ktx)
 
+    // Serialization
     implementation(libs.kotlinx.serialization.json)
 
+    // Networking
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.serialization.kotlinx.json)
@@ -89,8 +93,16 @@ dependencies {
 
     implementation(libs.navigation.compose)
 
+    // Firebase
     implementation(platform(libs.firebase.bom))          // BOM must come before Firebase libs
     implementation(libs.firebase.auth)                   // Firebase Auth KTX
+    implementation(libs.firebase.firestore)
+    implementation(libs.firebase.storage)
     implementation(libs.firebase.analytics)              // optional
     implementation(libs.coroutines.play.services)        // coroutine support for Firebase
+
+    // Cloud
+    implementation("io.coil-kt:coil-compose:2.5.0")
+    implementation("androidx.compose.material:material-icons-extended:1.6.7")
+
 }

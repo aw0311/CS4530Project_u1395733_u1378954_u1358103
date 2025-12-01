@@ -1,4 +1,4 @@
-package com.example.drawingapplication.vision
+package com.example.drawingapplication.datamodels
 
 import kotlinx.serialization.Serializable
 
@@ -73,4 +73,23 @@ data class BoundingBox(
     val top: Float,
     val right: Float,
     val bottom: Float
+)
+
+@Serializable
+data class CloudDrawing(
+    val id: String = "",
+    val name: String = "",
+    val timestamp: Long = 0L,
+    val userId: String = "",
+    val userEmail: String = "",
+    val imageUrl: String = "",
+    val localDrawingId: Long = 0L
+)
+
+@Serializable
+data class DrawingUploadState(
+    val isUploading: Boolean = false,
+    val progress: Float = 0f,
+    val error: String? = null,
+    val isSuccess: Boolean = false
 )

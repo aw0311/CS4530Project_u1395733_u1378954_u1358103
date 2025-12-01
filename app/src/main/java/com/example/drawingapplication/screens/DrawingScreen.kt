@@ -35,6 +35,8 @@ import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.ui.Alignment
@@ -47,8 +49,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
-import com.example.drawingapplication.vision.DetectedObject
+import com.example.drawingapplication.datamodels.DetectedObject
 import androidx.core.graphics.createBitmap
+import com.example.drawingapplication.authentication.AuthManager
 
 @Composable
 fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, drawingName: String? = null) {
@@ -66,6 +69,10 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, d
     val analysisResults by viewModel.analysisResults.collectAsState()
     val isAnalyzing by viewModel.isAnalyzing.collectAsState()
     val showAnalysisResults by viewModel.showAnalysisResults.collectAsState()
+
+    var showCloudSaveDialog by remember { mutableStateOf(false) }
+    val uploadState by viewModel.uploadState.collectAsState()
+    val authManager = remember { AuthManager() }
 
     val importImageLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent(),
@@ -182,16 +189,38 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, d
             ) {
                 var showSaveDialog by remember { mutableStateOf(false) }
 
-                Button(onClick = { showSaveDialog = true }, modifier = Modifier.padding(end = 8.dp).weight(1f)) {
-                    Text("Save Drawing")
+                Button(onClick = { showSaveDialog = true },
+                    modifier = Modifier.weight(1f)) {
+                    Text("Local Save", fontSize = 12.sp)
                 }
 
                 if (showSaveDialog) {
                     SaveDrawingDialog(viewModel = viewModel, onDismiss = { showSaveDialog = false })
                 }
 
+                Button(
+                    onClick = {
+                        if (canvasSizePx.width > 0 && canvasSizePx.height > 0) {
+                            showCloudSaveDialog = true
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                    enabled = authManager.isUserLoggedIn && canvasSizePx.width > 0
+                ) {
+                    Text("Cloud Save", fontSize = 12.sp)
+                }
+
                 Button(onClick = { onEditPushed() }, modifier = Modifier.weight(1f)) {
-                    Text("Edit Drawings")
+                    Text("Gallery", fontSize = 12.sp)
+                }
+
+                if (showCloudSaveDialog) {
+                    SaveToCloudDialog(
+                        viewModel = viewModel,
+                        canvasSize = canvasSizePx,
+                        backgroundImage = importedImageBitmap,
+                        onDismiss = { showCloudSaveDialog = false }
+                    )
                 }
             }
 
@@ -223,11 +252,42 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, d
         }
     }
 
+    if (uploadState.isUploading) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.7f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator()
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "Uploading to cloud... ${(uploadState.progress * 100).toInt()}%",
+                    color = Color.White,
+                    fontSize = 16.sp
+                )
+            }
+        }
+    }
+
     if (showAnalysisResults && analysisResults.isNotEmpty()) {
         AnalysisResultsDialog(
             detectedObjects = analysisResults,
             onDismiss = { viewModel.clearAnalysisResults() }
         )
+    }
+
+    LaunchedEffect(uploadState.isSuccess) {
+        if (uploadState.isSuccess) {
+            println("Upload successful")
+        }
+    }
+
+    LaunchedEffect(uploadState.error) {
+        uploadState.error?.let { error ->
+            println("Upload error: $error")
+        }
     }
 }
 
@@ -362,6 +422,84 @@ fun SaveDrawingDialog(
                     value = drawingName,
                     onValueChange = { drawingName = it },
                     singleLine = true
+                )
+            }
+        }
+    )
+}
+
+@Composable
+fun SaveToCloudDialog(
+    viewModel: DrawingScreenViewModel,
+    canvasSize: IntSize,
+    backgroundImage: ImageBitmap?,
+    onDismiss: () -> Unit
+) {
+    var drawingName by remember { mutableStateOf("") }
+    var showOverwriteDialog by remember { mutableStateOf(false) }
+
+    fun trySave(overwrite: Boolean = false) {
+        if (canvasSize.width == 0 || canvasSize.height == 0) return
+
+        val bitmap = exportDrawingToBitmap(
+            viewModel = viewModel,
+            canvasSize = Size(canvasSize.width.toFloat(), canvasSize.height.toFloat()),
+            backgroundImage = backgroundImage
+        )
+
+        viewModel.saveCurrentDrawingToCloud(drawingName, bitmap, overwrite) { result ->
+            when (result) {
+                DrawingScreenViewModel.ResultType.SUCCESS -> onDismiss()
+                DrawingScreenViewModel.ResultType.EXISTS -> showOverwriteDialog = true
+                else -> {}
+            }
+        }
+    }
+
+    if (showOverwriteDialog) {
+        AlertDialog(
+            onDismissRequest = { showOverwriteDialog = false },
+            title = { Text("Overwrite Drawing?") },
+            text = { Text("A drawing named \"$drawingName\" already exists in cloud. Replace it?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    trySave(true)
+                    showOverwriteDialog = false
+                }) { Text("Replace") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showOverwriteDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (drawingName.isNotBlank()) trySave(false)
+                }
+            ) {
+                Text("Save to Cloud")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+        title = { Text("Save to Cloud") },
+        text = {
+            Column {
+                Text("Enter a name for your cloud drawing:")
+                OutlinedTextField(
+                    value = drawingName,
+                    onValueChange = { drawingName = it },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }

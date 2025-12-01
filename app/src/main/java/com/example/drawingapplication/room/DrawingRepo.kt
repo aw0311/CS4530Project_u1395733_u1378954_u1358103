@@ -6,7 +6,6 @@ import android.util.Log
 import com.example.drawingapplication.model.Pen
 import com.example.drawingapplication.model.Stroke
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -15,29 +14,28 @@ import kotlinx.serialization.json.Json
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import com.example.drawingapplication.model.BrushType
-import com.example.drawingapplication.vision.VisionApiResponse
+import com.example.drawingapplication.datamodels.VisionApiResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.client.engine.android.Android
 import com.example.drawingapplication.BuildConfig
-import com.example.drawingapplication.vision.BoundingBox
-import com.example.drawingapplication.vision.DetectedObject
-import com.example.drawingapplication.vision.Feature
-import com.example.drawingapplication.vision.VisionApiRequest
-import com.example.drawingapplication.vision.VisionImage
-import com.example.drawingapplication.vision.VisionRequest
-import com.example.drawingapplication.vision.NormalizedVertex
-import io.ktor.client.call.body
+import com.example.drawingapplication.datamodels.BoundingBox
+import com.example.drawingapplication.datamodels.DetectedObject
+import com.example.drawingapplication.datamodels.Feature
+import com.example.drawingapplication.datamodels.VisionApiRequest
+import com.example.drawingapplication.datamodels.VisionImage
+import com.example.drawingapplication.datamodels.VisionRequest
+import com.example.drawingapplication.datamodels.NormalizedVertex
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import java.io.ByteArrayOutputStream
 import androidx.core.graphics.scale
-import androidx.privacysandbox.tools.core.model.Type
+import com.example.drawingapplication.datamodels.CloudDrawing
+import com.example.drawingapplication.datamodels.DrawingUploadState
 import io.ktor.client.statement.bodyAsText
-import kotlinx.serialization.decodeFromString
 
 class DrawingRepository(
     private val scope: CoroutineScope,
@@ -52,6 +50,8 @@ class DrawingRepository(
             })
         }
     }
+
+    private val firebaseRepo = FireBaseRepo()
 
     companion object {
         @Volatile private var INSTANCE: DrawingRepository? = null
@@ -94,6 +94,79 @@ class DrawingRepository(
     suspend fun getDrawingByNameForUser(name: String, userId: String): DrawingEntity? = withContext(Dispatchers.IO) {
         drawingDao.getDrawingByNameAndUser(name, userId)
     }
+
+    // methods for cloud sync
+
+    // save user drawing to the cloud
+    suspend fun saveUserDrawingToCloud(
+        drawing: DrawingEntity,
+        strokes: List<Stroke>,
+        bitmap: Bitmap
+    ): Result<CloudDrawing> {
+        return withContext(Dispatchers.IO) {
+            try {
+                val drawingId = drawingDao.saveDrawing(drawing)
+                val strokeEntities = strokes.map { it.toEntity(drawingId) }
+                strokeDao.saveStrokes(strokeEntities)
+
+                val localDrawing = drawing.copy(id = drawingId)
+                val result = firebaseRepo.uploadDrawingToCloud(bitmap, drawing.name, drawingId)
+
+                result.onSuccess { cloudDrawing ->
+                    val updatedDrawing = localDrawing.copy(
+                        cloudDocumentId = cloudDrawing.id,
+                        cloudImageUrl = cloudDrawing.imageUrl,
+                        isSynced = true
+                    )
+                    drawingDao.saveDrawing(updatedDrawing)
+                }
+
+                result
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+    }
+
+    suspend fun syncUserDrawingsFromCloud(): Result<List<CloudDrawing>> {
+        return withContext(Dispatchers.IO) {
+            try {
+                val cloudDrawings = firebaseRepo.getUserCloudDrawings()
+
+                cloudDrawings.forEach { cloudDrawing ->
+                    val existingLocal = drawingDao.getDrawingById(cloudDrawing.localDrawingId)
+
+                    if (existingLocal == null) {
+                        val localDrawing = DrawingEntity(
+                            id = cloudDrawing.localDrawingId,
+                            name = cloudDrawing.name,
+                            timestamp = cloudDrawing.timestamp,
+                            userId = cloudDrawing.userId,
+                            userEmail = cloudDrawing.userEmail,
+                            cloudDocumentId = cloudDrawing.id,
+                            cloudImageUrl = cloudDrawing.imageUrl,
+                            isSynced = true
+                        )
+                        drawingDao.saveDrawing(localDrawing)
+                    }
+                }
+
+                Result.success(cloudDrawings)
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+    }
+
+    suspend fun getCloudDrawings(): List<CloudDrawing> {
+        return firebaseRepo.getUserCloudDrawings()
+    }
+
+    suspend fun deleteCloudDrawing(cloudDrawingId: String): Result<Unit> {
+        return firebaseRepo.deleteCloudDrawing(cloudDrawingId)
+    }
+
+    fun getUploadState(): Flow<DrawingUploadState> = firebaseRepo.getUploadState()
 
     suspend fun analyzeImage(bitmap: Bitmap): List<DetectedObject> {
         val resized = bitmap.scale(640, 480)

@@ -7,12 +7,14 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.drawingapplication.authentication.AuthManager
+import com.example.drawingapplication.datamodels.CloudDrawing
 import com.example.drawingapplication.model.BrushType
 import com.example.drawingapplication.model.Pen
 import com.example.drawingapplication.model.Stroke
 import com.example.drawingapplication.room.DrawingEntity
 import com.example.drawingapplication.room.DrawingRepository
-import com.example.drawingapplication.vision.DetectedObject
+import com.example.drawingapplication.datamodels.DetectedObject
+import com.example.drawingapplication.datamodels.DrawingUploadState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +40,12 @@ class DrawingScreenViewModel(
 
     private val _showAnalysisResults = MutableStateFlow(false)
     val showAnalysisResults: StateFlow<Boolean> = _showAnalysisResults.asStateFlow()
+
+    private val _uploadState = MutableStateFlow(DrawingUploadState())
+    val uploadState: StateFlow<DrawingUploadState> = _uploadState.asStateFlow()
+
+    private val _cloudDrawings = MutableStateFlow<List<CloudDrawing>>(emptyList())
+    val cloudDrawings: StateFlow<List<CloudDrawing>> = _cloudDrawings.asStateFlow()
 
     fun setSize(newSize: Float) {
         _pen.value = _pen.value.copy(size = newSize)
@@ -140,6 +148,72 @@ class DrawingScreenViewModel(
 
     fun toggleAnalysisResults() {
         _showAnalysisResults.value = !_showAnalysisResults.value
+    }
+
+    // cloud
+
+    init {
+        viewModelScope.launch {
+            repository.getUploadState().collect { state ->
+                _uploadState.value = state
+            }
+        }
+
+        if (authManager.isUserLoggedIn) {
+            loadCloudDrawings()
+        }
+    }
+
+    fun saveCurrentDrawingToCloud(
+        name: String,
+        bitmap: Bitmap,
+        overwrite: Boolean = false,
+        onResult: (ResultType) -> Unit
+    ) {
+        if (!authManager.isUserLoggedIn) {
+            onResult(ResultType.ERROR)
+            return
+        }
+
+        viewModelScope.launch {
+            val existingDrawing = repository.getDrawingByNameForUser(name, authManager.currentUserId)
+
+            if (existingDrawing != null && ! overwrite) {
+                onResult(ResultType.EXISTS)
+                return@launch
+            }
+
+            if (existingDrawing != null && overwrite) {
+                repository.deleteUserDrawing(existingDrawing.id, authManager.currentUserId)
+            }
+
+            val drawing = DrawingEntity(
+                name = name,
+                timestamp = System.currentTimeMillis(),
+                userId = authManager.currentUserId,
+                userEmail = authManager.currentUserEmail
+            )
+
+            val result = repository.saveUserDrawingToCloud(drawing, _strokes.value, bitmap)
+
+            when {
+                result.isSuccess -> {
+                    loadCloudDrawings()
+                    onResult(ResultType.SUCCESS)
+                }
+                else -> onResult(ResultType.ERROR)
+            }
+        }
+    }
+
+    fun loadCloudDrawings() {
+        viewModelScope.launch {
+            if (authManager.isUserLoggedIn) {
+                repository.syncUserDrawingsFromCloud().onSuccess { drawings ->
+                    _cloudDrawings.value = drawings
+                }
+            }
+        }
     }
 
 }

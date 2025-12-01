@@ -16,12 +16,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -32,9 +38,19 @@ import com.example.drawingapplication.viewmodel.MainScreenViewModel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.Alignment
 import com.example.drawingapplication.authentication.AuthManager
 import android.util.Log
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.Error
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import com.example.drawingapplication.datamodels.CloudDrawing
 
 @Composable
 fun MainScreen(
@@ -47,8 +63,30 @@ fun MainScreen(
     val userDrawings by viewModel.userDrawings.collectAsState()
     val currentUser by authManager.currentUser.collectAsState()
 
+    // Cloud states
+    val cloudDrawings by viewModel.cloudDrawings.collectAsState()
+    val isLoadingCloud by viewModel.isLoadingCloud.collectAsState()
+    val cloudError by viewModel.cloudError.collectAsState()
+
     var showDeleteDialog by remember { mutableStateOf(false) }
     var drawingToDelete by remember { mutableStateOf<DrawingEntity?>(null) }
+    var showCloudDeleteDialog by remember { mutableStateOf(false) }
+    var cloudDrawingToDelete by remember { mutableStateOf<CloudDrawing?>(null) }
+
+    // Auto-refresh cloud drawings when user logs in
+    LaunchedEffect(currentUser) {
+        if (currentUser != null) {
+            viewModel.refreshCloudDrawings()
+        }
+    }
+
+    // Clear error when it occurs
+    LaunchedEffect(cloudError) {
+        if (cloudError != null) {
+            // You could show a snackbar here instead of just logging
+            Log.e("MainScreen", "Cloud error: $cloudError")
+        }
+    }
 
     if (showDeleteDialog && drawingToDelete != null) {
         AlertDialog(
@@ -75,22 +113,58 @@ fun MainScreen(
         )
     }
 
+    if (showCloudDeleteDialog && cloudDrawingToDelete != null) {
+        AlertDialog(
+            onDismissRequest = { showCloudDeleteDialog = false },
+            title = { Text("Delete Cloud Drawing") },
+            text = { Text("Are you sure you want to delete \"${cloudDrawingToDelete!!.name}\" from the cloud? This will remove it from all your devices.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteCloudDrawing(cloudDrawingToDelete!!)
+                    showCloudDeleteDialog = false
+                    cloudDrawingToDelete = null
+                }) {
+                    Text("Delete from Cloud", color = Color.Red)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showCloudDeleteDialog = false
+                    cloudDrawingToDelete = null
+                }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
     Column(
         modifier = Modifier
             .padding(top = 110.dp, end = 10.dp, start = 10.dp)
             .fillMaxSize()
     ) {
+        // User info and sign out row
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = currentUser?.email ?: "Please sign in",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(start = 15.dp)
-            )
+            Column {
+                Text(
+                    text = currentUser?.email ?: "Please sign in",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(start = 15.dp)
+                )
+                if (currentUser != null) {
+                    Text(
+                        text = "${cloudDrawings.size} cloud drawings",
+                        fontSize = 12.sp,
+                        color = Color.Gray,
+                        modifier = Modifier.padding(start = 15.dp, top = 2.dp)
+                    )
+                }
+            }
 
             Button(onClick = {
                 authManager.signOut()
@@ -103,51 +177,291 @@ fun MainScreen(
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        Row (
-            modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center
+        // New drawing button
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center
         ) {
-            Button(onClick = { onNewDrawing() }) { Text("Create New Drawing") }
+            Button(onClick = { onNewDrawing() }) {
+                Text("Create New Drawing")
+            }
         }
 
+        // Cloud sync section - only show when user is logged in
+        if (currentUser != null) {
+            CloudSyncSection(
+                isLoadingCloud = isLoadingCloud,
+                cloudError = cloudError,
+                cloudDrawingsCount = cloudDrawings.size,
+                onRefresh = { viewModel.refreshCloudDrawings() },
+                onSyncAll = { viewModel.syncAllDrawings() },
+                onClearError = { viewModel.clearCloudError() },
+                modifier = Modifier.padding(top = 20.dp)
+            )
+        }
+
+        // Cloud Drawings Section
+        if (currentUser != null) {
+            CloudDrawingsSection(
+                cloudDrawings = cloudDrawings,
+                isLoadingCloud = isLoadingCloud,
+                onEditClick = { onDrawingClick(it) },
+                onDeleteClick = { cloudDrawing ->
+                    cloudDrawingToDelete = cloudDrawing
+                    showCloudDeleteDialog = true
+                },
+                modifier = Modifier.padding(top = 20.dp)
+            )
+        }
+
+        // Local Drawings Section
+        LocalDrawingsSection(
+            userDrawings = userDrawings,
+            currentUser = currentUser,
+            cloudDrawings = cloudDrawings,
+            onEditClick = { onDrawingClick(it) },
+            onDeleteClick = { drawing ->
+                drawingToDelete = drawing
+                showDeleteDialog = true
+            },
+            modifier = Modifier.padding(top = 20.dp)
+        )
+    }
+}
+
+@Composable
+fun CloudSyncSection(
+    isLoadingCloud: Boolean,
+    cloudError: String?,
+    cloudDrawingsCount: Int,
+    onRefresh: () -> Unit,
+    onSyncAll: () -> Unit,
+    onClearError: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E8))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = if (cloudError != null) Icons.Default.Error else Icons.Default.CloudSync,
+                    contentDescription = "Cloud Sync",
+                    tint = if (cloudError != null) Color.Red else Color(0xFF2E7D32),
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Cloud Backup",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF2E7D32)
+                    )
+                    Text(
+                        text = if (cloudError != null) "Sync error" else "$cloudDrawingsCount drawings in cloud",
+                        fontSize = 12.sp,
+                        color = if (cloudError != null) Color.Red else Color.Gray
+                    )
+                }
+
+                if (isLoadingCloud) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Button(
+                        onClick = onRefresh,
+                        modifier = Modifier.height(36.dp)
+                    ) {
+                        Text("Refresh")
+                    }
+                }
+            }
+
+            if (cloudError != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = cloudError,
+                    color = Color.Red,
+                    fontSize = 12.sp,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = onClearError,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Clear Error")
+                }
+            } else if (!isLoadingCloud) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = onSyncAll,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32))
+                ) {
+                    Icon(Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Sync All Drawings")
+                }
+            }
+
+            if (isLoadingCloud) {
+                Spacer(modifier = Modifier.height(8.dp))
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun CloudDrawingsSection(
+    cloudDrawings: List<CloudDrawing>,
+    isLoadingCloud: Boolean,
+    onEditClick: (String) -> Unit,
+    onDeleteClick: (CloudDrawing) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier) {
         Text(
-            text = "MY DRAWINGS",
-            fontSize = 40.sp,
+            text = "MY CLOUD DRAWINGS",
+            fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
             modifier = Modifier
-                .padding(top = 20.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp)
                 .align(Alignment.CenterHorizontally)
         )
 
+        if (isLoadingCloud && cloudDrawings.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator()
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("Loading cloud drawings...")
+                }
+            }
+        } else if (cloudDrawings.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        imageVector = Icons.Default.CloudOff,
+                        contentDescription = "No cloud drawings",
+                        tint = Color.Gray,
+                        modifier = Modifier.size(48.dp)
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "No cloud drawings yet",
+                        fontSize = 16.sp,
+                        color = Color.Gray
+                    )
+                    Text(
+                        text = "Save drawings to cloud from the drawing screen",
+                        fontSize = 12.sp,
+                        color = Color.Gray
+                    )
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(cloudDrawings) { cloudDrawing ->
+                    CloudDrawingItem(
+                        cloudDrawing = cloudDrawing,
+                        onEditClick = { onEditClick(cloudDrawing.name) },
+                        onDeleteClick = { onDeleteClick(cloudDrawing) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LocalDrawingsSection(
+    userDrawings: List<DrawingEntity>,
+    currentUser: Any?,
+    cloudDrawings: List<CloudDrawing>,
+    onEditClick: (String) -> Unit,
+    onDeleteClick: (DrawingEntity) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier) {
+        Text(
+            text = "MY LOCAL DRAWINGS",
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .align(Alignment.CenterHorizontally)
+        )
 
         if (currentUser == null) {
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .padding(16.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "Please sign in to view your drawings",
-                    fontSize = 18.sp,
-                    color = Color.Gray
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        imageVector = Icons.Default.CloudOff,
+                        contentDescription = "Please sign in",
+                        tint = Color.Gray,
+                        modifier = Modifier.size(48.dp)
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Please sign in to view your drawings",
+                        fontSize = 16.sp,
+                        color = Color.Gray
+                    )
+                }
             }
         } else if (userDrawings.isEmpty()) {
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .padding(16.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = "No drawings yet.",
-                        fontSize = 18.sp,
+                        fontSize = 16.sp,
                         color = Color.Gray
                     )
                     Text(
                         text = "Create a new drawing to get started!",
-                        fontSize = 14.sp,
+                        fontSize = 12.sp,
                         color = Color.Gray,
                         modifier = Modifier.padding(top = 8.dp)
                     )
@@ -156,50 +470,146 @@ fun MainScreen(
         } else {
             LazyColumn(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(userDrawings) { drawing ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(
-                                width = 2.dp,
-                                color = Color.Gray,
-                                shape = RoundedCornerShape(8.dp)
-                            )
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = drawing.name,
-                                fontSize = 30.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                    LocalDrawingItem(
+                        drawing = drawing,
+                        cloudDrawings = cloudDrawings,
+                        onEditClick = { onEditClick(drawing.name) },
+                        onDeleteClick = { onDeleteClick(drawing) }
+                    )
+                }
+            }
+        }
+    }
+}
 
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Button(onClick = { onDrawingClick(drawing.name) }) {
-                                Text("Edit")
-                            }
+@Composable
+fun CloudDrawingItem(
+    cloudDrawing: CloudDrawing,
+    onEditClick: () -> Unit,
+    onDeleteClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFE3F2FD))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Default.Cloud,
+                contentDescription = "Cloud",
+                tint = Color.Blue,
+                modifier = Modifier.padding(end = 12.dp)
+            )
 
-                            Button(
-                                onClick = {
-                                    drawingToDelete = drawing
-                                    showDeleteDialog = true
-                                }
-                            ) {
-                                Text("Delete")
-                            }
-                        }
-                    }
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = cloudDrawing.name,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Cloud • ${java.text.SimpleDateFormat("MMM dd, yyyy").format(java.util.Date(cloudDrawing.timestamp))}",
+                    fontSize = 12.sp,
+                    color = Color.Gray
+                )
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = onEditClick,
+                    modifier = Modifier.height(36.dp)
+                ) {
+                    Text("Open")
+                }
+                Button(
+                    onClick = onDeleteClick,
+                    modifier = Modifier.height(36.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Red)
+                ) {
+                    Text("Delete")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LocalDrawingItem(
+    drawing: DrawingEntity,
+    cloudDrawings: List<CloudDrawing>,
+    onEditClick: () -> Unit,
+    onDeleteClick: () -> Unit
+) {
+    val isInCloud = drawing.isSynced || cloudDrawings.any { it.localDrawingId == drawing.id }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isInCloud) Color(0xFFF0F8FF) else Color.White
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (isInCloud) {
+                Icon(
+                    imageVector = Icons.Default.CloudDone,
+                    contentDescription = "In Cloud",
+                    tint = Color.Green,
+                    modifier = Modifier.padding(end = 12.dp)
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = drawing.name,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Local${if (isInCloud) " • Synced" else ""} • ${java.text.SimpleDateFormat("MMM dd, yyyy").format(java.util.Date(drawing.timestamp))}",
+                    fontSize = 12.sp,
+                    color = Color.Gray
+                )
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = onEditClick,
+                    modifier = Modifier.height(36.dp)
+                ) {
+                    Text("Edit")
+                }
+                Button(
+                    onClick = onDeleteClick,
+                    modifier = Modifier.height(36.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Red)
+                ) {
+                    Text("Delete")
                 }
             }
         }
