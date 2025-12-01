@@ -47,6 +47,12 @@ class MainScreenViewModel(
     private val _cloudError = MutableStateFlow<String?>(null)
     val cloudError: StateFlow<String?> = _cloudError.asStateFlow()
 
+    private val _sharedByMe = MutableStateFlow<List<CloudDrawing>>(emptyList())
+    val sharedByMe: StateFlow<List<CloudDrawing>> = _sharedByMe
+
+    private val _sharedWithMe = MutableStateFlow<List<CloudDrawing>>(emptyList())
+    val sharedWithMe: StateFlow<List<CloudDrawing>> = _sharedWithMe
+
     init {
         // Load cloud drawings when ViewModel is created (if user is logged in)
         loadCloudDrawings()
@@ -160,24 +166,34 @@ class MainScreenViewModel(
         _cloudError.value = null
     }
 
-    // Check if a local drawing is also available in cloud
-    fun isDrawingInCloud(localDrawing: DrawingEntity): Boolean {
-        return localDrawing.isSynced || _cloudDrawings.value.any { it.localDrawingId == localDrawing.id }
-    }
+//    // Check if a local drawing is also available in cloud
+//    fun isDrawingInCloud(localDrawing: DrawingEntity): Boolean {
+//        return localDrawing.isSynced || _cloudDrawings.value.any { it.localDrawingId == localDrawing.id }
+//    }
+//
+//    // Get cloud drawing info for a local drawing
+//    fun getCloudDrawingForLocal(localDrawing: DrawingEntity): CloudDrawing? {
+//        return _cloudDrawings.value.find { it.localDrawingId == localDrawing.id }
+//    }
 
-    // Get cloud drawing info for a local drawing
-    fun getCloudDrawingForLocal(localDrawing: DrawingEntity): CloudDrawing? {
-        return _cloudDrawings.value.find { it.localDrawingId == localDrawing.id }
-    }
-
-    // Get all drawings (local + cloud) combined
-    fun getAllUserDrawings(): List<Any> {
-        val localDrawings = userDrawings.value
-        val cloudOnlyDrawings = _cloudDrawings.value.filter { cloudDrawing ->
-            localDrawings.none { it.id == cloudDrawing.localDrawingId }
+    fun loadSharedByMe(userId: String) {
+        viewModelScope.launch {
+            try {
+                _sharedByMe.value = repository.getSharedByMe(userId)
+            } catch (e: Exception) {
+                _cloudError.value = "Failed to load shared-by-me drawings: ${e.message}"
+            }
         }
+    }
 
-        return localDrawings + cloudOnlyDrawings
+    fun loadSharedWithMe(userEmail: String) {
+        viewModelScope.launch {
+            try {
+                _sharedWithMe.value = repository.getSharedWithMe(userEmail)
+            } catch (e: Exception) {
+                _cloudError.value = "Failed to load shared-with-me drawings: ${e.message}"
+            }
+        }
     }
 }
 

@@ -116,4 +116,27 @@ class FireBaseRepo {
     }
 
     fun getUploadState(): Flow<DrawingUploadState> = uploadState
+
+
+    suspend fun getSharedDrawingsSentByUser(userId: String): List<CloudDrawing> {
+        val querySnapshot = firestore.collection("shared_drawings")
+            .whereEqualTo("senderId", userId)
+            .get()
+            .await()
+
+        return querySnapshot.documents.map { doc ->
+            doc.toObject(CloudDrawing::class.java)!!.copy(id = doc.id)
+        }
+    }
+
+    suspend fun getSharedDrawingsReceivedByUser(userEmail: String): List<CloudDrawing> {
+        val querySnapshot = firestore.collection("shared_drawings")
+            .whereEqualTo("receiverEmail", userEmail)
+            .get()
+            .await()
+
+        return querySnapshot.documents.map { doc ->
+            doc.toObject(CloudDrawing::class.java)!!.copy(id = doc.id)
+        }
+    }
 }

@@ -45,6 +45,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -86,6 +87,8 @@ fun MainScreen(
     LaunchedEffect(currentUser) {
         if (currentUser != null) {
             viewModel.refreshCloudDrawings()
+            viewModel.loadSharedByMe(currentUser!!.uid)
+            viewModel.loadSharedWithMe(currentUser!!.email!!)
         }
     }
 
@@ -209,35 +212,60 @@ fun MainScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
-
-        // Cloud Drawings Section
         if (currentUser != null) {
-            CloudDrawingsSection(
-                cloudDrawings = cloudDrawings,
-                isLoadingCloud = isLoadingCloud,
-                onEditClick = { onDrawingClick(it) },
-                onDeleteClick = { cloudDrawing ->
-                    cloudDrawingToDelete = cloudDrawing
-                    showCloudDeleteDialog = true
-                },
-                modifier = Modifier.padding(top = 20.dp)
-            )
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = 20.dp),
+                contentPadding = PaddingValues(bottom = 50.dp)
+            ) {
 
-            Spacer(modifier = Modifier.height(20.dp))
-        }
+                item {
+                    CloudDrawingsSection(
+                        cloudDrawings = cloudDrawings,
+                        isLoadingCloud = isLoadingCloud,
+                        onEditClick = { onDrawingClick(it) },
+                        onDeleteClick = { cloudDrawing ->
+                            cloudDrawingToDelete = cloudDrawing
+                            showCloudDeleteDialog = true
+                        },
+                    )
+                }
 
-        // Local Drawings Section
-        LocalDrawingsSection(
-            userDrawings = userDrawings,
-            currentUser = currentUser,
-            cloudDrawings = cloudDrawings,
-            onEditClick = { onDrawingClick(it) },
-            onDeleteClick = { drawing ->
-                drawingToDelete = drawing
-                showDeleteDialog = true
+                item {
+                    LocalDrawingsSection(
+                        userDrawings = userDrawings,
+                        currentUser = currentUser,
+                        cloudDrawings = cloudDrawings,
+                        onEditClick = { onDrawingClick(it) },
+                        onDeleteClick = { drawing ->
+                            drawingToDelete = drawing
+                            showDeleteDialog = true
+                        }
+                    )
+                }
+
+                item {
+                    SharedByMeSection(
+                        currentUser = currentUser,
+                        sharedByMe = viewModel.sharedByMe.collectAsState().value,
+                        onEditClick = { onDrawingClick(it) },
+                        onDeleteClick = { cloudDrawing ->
+                            cloudDrawingToDelete = cloudDrawing
+                            showCloudDeleteDialog = true
+                        }
+                    )
+                }
+
+                item {
+                    SharedWithMeSection(
+                        currentUser = currentUser,
+                        sharedWithMe = viewModel.sharedWithMe.collectAsState().value,
+                        onEditClick = { onDrawingClick(it) },
+                    )
+                }
             }
-        )
+        }
     }
 }
 
@@ -531,6 +559,207 @@ fun LocalDrawingsSection(
                             cloudDrawings = cloudDrawings,
                             onEditClick = { onEditClick(drawing.name) },
                             onDeleteClick = { onDeleteClick(drawing) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SharedByMeSection(
+    sharedByMe: List<CloudDrawing>,
+    currentUser: Any?,
+    onEditClick: (String) -> Unit,
+    onDeleteClick: (CloudDrawing) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var isExpanded by remember { mutableStateOf(true) }
+
+    Column(modifier = modifier) {
+        // Header Row
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .clickable { isExpanded = !isExpanded },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = if (isExpanded) "Collapse" else "Expand",
+                modifier = Modifier.padding(end = 8.dp)
+            )
+            Text(
+                text = "SHARED BY ME (${sharedByMe.size})",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        AnimatedVisibility(
+            visible = isExpanded,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
+        ) {
+            when {
+                currentUser == null -> {
+                    // User not signed in
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = Icons.Default.CloudOff,
+                                contentDescription = "Please sign in",
+                                tint = Color.Gray,
+                                modifier = Modifier.size(48.dp)
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Please sign in to view your shared drawings",
+                                fontSize = 16.sp,
+                                color = Color.Gray
+                            )
+                        }
+                    }
+                }
+                sharedByMe.isEmpty() -> {
+                    // No shared drawings
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = "You haven't shared any drawings yet.",
+                                fontSize = 16.sp,
+                                color = Color.Gray
+                            )
+                            Text(
+                                text = "Share a drawing to get started!",
+                                fontSize = 12.sp,
+                                color = Color.Gray,
+                                modifier = Modifier.padding(top = 8.dp)
+                            )
+                        }
+                    }
+                }
+                else -> {
+                    // Show list of shared drawings
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .heightIn(max = 400.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(sharedByMe) { drawing ->
+                            CloudDrawingItem(
+                                cloudDrawing = drawing,
+                                onEditClick = { onEditClick(drawing.name) },
+                                onDeleteClick = { onDeleteClick(drawing) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SharedWithMeSection(
+    currentUser: Any?,
+    sharedWithMe: List<CloudDrawing>,
+    onEditClick: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var isExpanded by remember { mutableStateOf(true) }
+
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .clickable { isExpanded = !isExpanded },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = if (isExpanded) "Collapse" else "Expand",
+                modifier = Modifier.padding(end = 8.dp)
+            )
+            Text(
+                text = "SHARED WITH ME (${sharedWithMe.size})",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        AnimatedVisibility(
+            visible = isExpanded,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
+        ) {
+            if (currentUser == null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            imageVector = Icons.Default.CloudOff,
+                            contentDescription = "Please sign in",
+                            tint = Color.Gray,
+                            modifier = Modifier.size(48.dp)
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Please sign in to view drawings shared with you",
+                            fontSize = 16.sp,
+                            color = Color.Gray
+                        )
+                    }
+                }
+            } else if (sharedWithMe.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "No drawings have been shared with you yet.",
+                            fontSize = 16.sp,
+                            color = Color.Gray
+                        )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .heightIn(max = 400.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(sharedWithMe) { cloudDrawing ->
+                        CloudDrawingItem(
+                            cloudDrawing = cloudDrawing,
+                            onEditClick = { onEditClick(cloudDrawing.name) },
+                            onDeleteClick = {} // Can't delete drawings shared with you
                         )
                     }
                 }

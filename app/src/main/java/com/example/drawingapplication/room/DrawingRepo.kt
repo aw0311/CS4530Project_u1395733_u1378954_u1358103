@@ -343,4 +343,13 @@ class DrawingRepository(
         val b = (value and 0xFF) / 255f
         return Color(r, g, b, a)
     }
+
+
+    suspend fun getSharedByMe(userId: String): List<CloudDrawing> {
+        return firebaseRepo.getSharedDrawingsSentByUser(userId)
+    }
+
+    suspend fun getSharedWithMe(userEmail: String): List<CloudDrawing> {
+        return firebaseRepo.getSharedDrawingsReceivedByUser(userEmail)
+    }
 }
