@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "920372654654",
+    "project_id": "drawing-app-bf7da",
+    "storage_bucket": "drawing-app-bf7da.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:920372654654:android:47b47b70033a556fcb176f",
+        "android_client_info": {
+          "package_name": "com.example.drawingapplication"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAzlI7EOcyhoRdQ1xwX_K1VOT5BXzh8Pkg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
