@@ -216,5 +216,16 @@ class DrawingScreenViewModel(
         }
     }
 
+    fun shareDrawingWithUser(drawingName: String, recipientEmail: String, bitmap: Bitmap, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val result = repository.shareDrawing(bitmap, drawingName, recipientEmail)
+            if (result.isSuccess) {
+                onResult(true)
+            } else {
+                onResult(false)
+            }
+        }
+    }
+
 }
 

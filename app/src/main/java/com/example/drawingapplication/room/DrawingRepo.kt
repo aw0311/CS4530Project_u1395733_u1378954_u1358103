@@ -168,6 +168,16 @@ class DrawingRepository(
 
     fun getUploadState(): Flow<DrawingUploadState> = firebaseRepo.getUploadState()
 
+    suspend fun shareDrawing(
+        bitmap: Bitmap,
+        drawingName: String,
+        recipientEmail: String
+    ): Result<Unit> {
+        return withContext(Dispatchers.IO) {
+            firebaseRepo.shareDrawingWithUser(bitmap, drawingName, recipientEmail)
+        }
+    }
+
     suspend fun analyzeImage(bitmap: Bitmap): List<DetectedObject> {
         val resized = bitmap.scale(640, 480)
         val base64Image = bitmapToBase64(resized)

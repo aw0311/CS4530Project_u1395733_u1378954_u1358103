@@ -74,6 +74,8 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, d
     val uploadState by viewModel.uploadState.collectAsState()
     val authManager = remember { AuthManager() }
 
+    var showShareUserDialog by remember { mutableStateOf(false) }
+
     val importImageLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent(),
         onResult = { uri: Uri? ->
@@ -251,6 +253,33 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, d
                     onClick = { importImageLauncher.launch("image/*") },
                     modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
                 ) { Text("Import") }
+
+                Button(
+                    onClick = {
+                        if (canvasSizePx.width > 0) showShareUserDialog = true
+                    },
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                ) {
+                    Text("Cloud Share")
+                }
+
+                if (showShareUserDialog) {
+                    ShareToUserDialog(
+                        onDismiss = { showShareUserDialog = false },
+                        onConfirm = { email ->
+                            showShareUserDialog = false
+                            val bitmap = exportDrawingToBitmap(
+                                viewModel = viewModel,
+                                canvasSize = Size(canvasSizePx.width.toFloat(), canvasSizePx.height.toFloat()),
+                                backgroundImage = importedImageBitmap
+                            )
+                            viewModel.shareDrawingWithUser("Shared Drawing", email, bitmap) { success ->
+                                if (success) println("Success");
+
+                            }
+                        }
+                    )
+                }
             }
         }
     }
@@ -710,4 +739,37 @@ fun DetectedObjectItem(detectedObject: DetectedObject) {
             }
         }
     }
+}
+
+@Composable
+fun ShareToUserDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var email by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Share with User") },
+        text = {
+            Column {
+                Text("Enter the email address of the user you want to share this image with:")
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    label = { Text("Recipient Email") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { if (email.isNotBlank()) onConfirm(email) }
+            ) { Text("Share") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
 }

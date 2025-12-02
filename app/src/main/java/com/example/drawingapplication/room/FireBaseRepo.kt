@@ -139,4 +139,34 @@ class FireBaseRepo {
             doc.toObject(CloudDrawing::class.java)!!.copy(id = doc.id)
         }
     }
+
+    suspend fun shareDrawingWithUser(
+        bitmap: Bitmap,
+        drawingName: String,
+        recipientEmail: String
+    ): Result<Unit> {
+        return try {
+            uploadState.value = DrawingUploadState(isUploading = true, progress = 0f)
+            val currentUser = auth.currentUser ?: throw Exception("User not authenticated.")
+
+            val imageUrl = uploadImageToStorage(bitmap, drawingName)
+            uploadState.value = DrawingUploadState(isUploading = true, progress = 0.5f)
+
+            val shareData = hashMapOf(
+                "imageUrl" to imageUrl,
+                "senderId" to currentUser.uid,
+                "senderEmail" to (currentUser.email ?: ""),
+                "receiverEmail" to recipientEmail,
+                "timestamp" to System.currentTimeMillis()
+            )
+
+            firestore.collection("shared_drawings").add(shareData).await()
+
+            uploadState.value = DrawingUploadState(isUploading = false, isSuccess = true)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            uploadState.value = DrawingUploadState(isUploading = false, error = e.message)
+            Result.failure(e)
+        }
+    }
 }
