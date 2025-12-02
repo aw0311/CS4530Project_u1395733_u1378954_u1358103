@@ -117,17 +117,23 @@ class FireBaseRepo {
 
     fun getUploadState(): Flow<DrawingUploadState> = uploadState
 
+suspend fun getSharedDrawingsSentByUser(userId: String): List<CloudDrawing> {
+    val querySnapshot = firestore.collection("shared_drawings")
+        .whereEqualTo("senderId", userId)
+        .get()
+        .await()
 
-    suspend fun getSharedDrawingsSentByUser(userId: String): List<CloudDrawing> {
-        val querySnapshot = firestore.collection("shared_drawings")
-            .whereEqualTo("senderId", userId)
-            .get()
-            .await()
-
-        return querySnapshot.documents.map { doc ->
-            doc.toObject(CloudDrawing::class.java)!!.copy(id = doc.id)
-        }
+    return querySnapshot.documents.map { doc ->
+        CloudDrawing(
+            id = doc.id,
+            name = doc.getString("name") ?: "Unnamed Drawing",
+            userEmail = doc.getString("receiverEmail") ?: "",
+            timestamp = doc.getLong("timestamp") ?: 0L,
+            userId = doc.getString("senderId") ?: "",
+            imageUrl = doc.getString("imageUrl") ?: ""
+        )
     }
+}
 
     suspend fun getSharedDrawingsReceivedByUser(userEmail: String): List<CloudDrawing> {
         val querySnapshot = firestore.collection("shared_drawings")
@@ -136,7 +142,14 @@ class FireBaseRepo {
             .await()
 
         return querySnapshot.documents.map { doc ->
-            doc.toObject(CloudDrawing::class.java)!!.copy(id = doc.id)
+            CloudDrawing(
+                id = doc.id,
+                name = doc.getString("name") ?: "Unnamed Drawing",
+                userEmail = doc.getString("senderEmail") ?: "",
+                timestamp = doc.getLong("timestamp") ?: 0L,
+                userId = doc.getString("senderId") ?: "",
+                imageUrl = doc.getString("imageUrl") ?: ""
+            )
         }
     }
 
@@ -159,20 +172,32 @@ class FireBaseRepo {
 
             //make data to share
             val shareData = hashMapOf(
+                "name" to drawingName,
                 "imageUrl" to imageUrl,
                 "senderId" to currentUser.uid,
                 "senderEmail" to (currentUser.email ?: ""),
                 "receiverEmail" to recipientEmail,
                 "timestamp" to System.currentTimeMillis()
             )
-
-            //add drawing to shared drawings
             firestore.collection("shared_drawings").add(shareData).await()
 
             uploadState.value = DrawingUploadState(isUploading = false, isSuccess = true)
             Result.success(Unit)
         } catch (e: Exception) {
             uploadState.value = DrawingUploadState(isUploading = false, error = e.message)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteSharedDrawingByMe(cloudDrawingId: String): Result<Unit> {
+        return try {
+            firestore.collection("shared_drawings")
+                .document(cloudDrawingId)
+                .delete()
+                .await()
+
+            Result.success(Unit)
+        } catch (e: Exception) {
             Result.failure(e)
         }
     }

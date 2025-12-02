@@ -362,4 +362,8 @@ class DrawingRepository(
     suspend fun getSharedWithMe(userEmail: String): List<CloudDrawing> {
         return firebaseRepo.getSharedDrawingsReceivedByUser(userEmail)
     }
+
+    suspend fun deleteSharedDrawing(cloudDrawingId: String): Result<Unit> {
+        return firebaseRepo.deleteSharedDrawingByMe(cloudDrawingId)
+    }
 }

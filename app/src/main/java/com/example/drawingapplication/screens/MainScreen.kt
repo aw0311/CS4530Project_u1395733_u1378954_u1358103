@@ -72,18 +72,20 @@ fun MainScreen(
     val authManager = remember { AuthManager() }
     val userDrawings by viewModel.userDrawings.collectAsState()
     val currentUser by authManager.currentUser.collectAsState()
-
-    // Cloud states
     val cloudDrawings by viewModel.cloudDrawings.collectAsState()
     val isLoadingCloud by viewModel.isLoadingCloud.collectAsState()
     val cloudError by viewModel.cloudError.collectAsState()
 
+    val sharedByMe by viewModel.sharedByMe.collectAsState()
+
     var showDeleteDialog by remember { mutableStateOf(false) }
     var drawingToDelete by remember { mutableStateOf<DrawingEntity?>(null) }
+
     var showCloudDeleteDialog by remember { mutableStateOf(false) }
     var cloudDrawingToDelete by remember { mutableStateOf<CloudDrawing?>(null) }
 
-    // Auto-refresh cloud drawings when user logs in
+    var showSharedDeleteDialog by remember { mutableStateOf(false) }
+
     LaunchedEffect(currentUser) {
         if (currentUser != null) {
             viewModel.refreshCloudDrawings()
@@ -92,14 +94,17 @@ fun MainScreen(
         }
     }
 
-    // Clear error when it occurs
-    LaunchedEffect(cloudError) {
-        if (cloudError != null) {
-            // You could show a snackbar here instead of just logging
-            Log.e("MainScreen", "Cloud error: $cloudError")
+    LaunchedEffect(sharedByMe) {
+        sharedByMe.forEach { d ->
+            Log.d("DEBUG", "SharedWithMe: id=${d.id} name='${d.name}' userEmail='${d.userEmail}'")
         }
     }
 
+    LaunchedEffect(cloudError) {
+        cloudError?.let { Log.e("MainScreen", "Cloud error: $it") }
+    }
+
+    // Local delete dialog
     if (showDeleteDialog && drawingToDelete != null) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
@@ -110,52 +115,67 @@ fun MainScreen(
                     viewModel.deleteDrawing(drawingToDelete!!)
                     showDeleteDialog = false
                     drawingToDelete = null
-                }) {
-                    Text("Delete", color = Color.Red)
-                }
+                }) { Text("Delete", color = Color.Red) }
             },
             dismissButton = {
                 TextButton(onClick = {
                     showDeleteDialog = false
                     drawingToDelete = null
-                }) {
-                    Text("Cancel")
-                }
+                }) { Text("Cancel") }
             }
         )
     }
 
+    // Cloud delete dialog
     if (showCloudDeleteDialog && cloudDrawingToDelete != null) {
         AlertDialog(
             onDismissRequest = { showCloudDeleteDialog = false },
             title = { Text("Delete Cloud Drawing") },
-            text = { Text("Are you sure you want to delete \"${cloudDrawingToDelete!!.name}\" from the cloud? This will remove it from all your devices.") },
+            text = { Text("Are you sure you want to delete \"${cloudDrawingToDelete!!.name}\" from the cloud?") },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deleteCloudDrawing(cloudDrawingToDelete!!)
                     showCloudDeleteDialog = false
                     cloudDrawingToDelete = null
-                }) {
-                    Text("Delete from Cloud", color = Color.Red)
-                }
+                }) { Text("Delete from Cloud", color = Color.Red) }
             },
             dismissButton = {
                 TextButton(onClick = {
                     showCloudDeleteDialog = false
                     cloudDrawingToDelete = null
-                }) {
-                    Text("Cancel")
-                }
+                }) { Text("Cancel") }
+            }
+        )
+    }
+
+    // Shared delete dialog
+    if (showSharedDeleteDialog && cloudDrawingToDelete != null) {
+        AlertDialog(
+            onDismissRequest = { showSharedDeleteDialog = false },
+            title = { Text("Delete Shared Drawing") },
+            text = { Text("Are you sure you want to delete \"${cloudDrawingToDelete!!.name}\"? This will remove it for everyone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteSharedDrawing(cloudDrawingToDelete!!)
+                    showSharedDeleteDialog = false
+                    cloudDrawingToDelete = null
+                }) { Text("Delete", color = Color.Red) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showSharedDeleteDialog = false
+                    cloudDrawingToDelete = null
+                }) { Text("Cancel") }
             }
         )
     }
 
     Column(
         modifier = Modifier
-            .padding(top = 110.dp, end = 10.dp, start = 10.dp)
+            .padding(top = 110.dp, start = 10.dp, end = 10.dp)
             .fillMaxSize()
     ) {
-        // User info and sign out row
+        // User info and sign out
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -177,12 +197,10 @@ fun MainScreen(
                     )
                 }
             }
-
             Button(onClick = {
                 authManager.signOut()
                 onSignOut()
-            },
-                modifier = Modifier.padding(end = 15.dp)) {
+            }, modifier = Modifier.padding(end = 15.dp)) {
                 Text("Sign Out")
             }
         }
@@ -194,12 +212,9 @@ fun MainScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center
         ) {
-            Button(onClick = { onNewDrawing() }) {
-                Text("Create New Drawing")
-            }
+            Button(onClick = { onNewDrawing() }) { Text("Create New Drawing") }
         }
 
-        // Cloud sync section - only show when user is logged in
         if (currentUser != null) {
             CloudSyncSection(
                 isLoadingCloud = isLoadingCloud,
@@ -219,7 +234,6 @@ fun MainScreen(
                     .padding(top = 20.dp),
                 contentPadding = PaddingValues(bottom = 50.dp)
             ) {
-
                 item {
                     CloudDrawingsSection(
                         cloudDrawings = cloudDrawings,
@@ -228,10 +242,9 @@ fun MainScreen(
                         onDeleteClick = { cloudDrawing ->
                             cloudDrawingToDelete = cloudDrawing
                             showCloudDeleteDialog = true
-                        },
+                        }
                     )
                 }
-
                 item {
                     LocalDrawingsSection(
                         userDrawings = userDrawings,
@@ -244,24 +257,22 @@ fun MainScreen(
                         }
                     )
                 }
-
                 item {
                     SharedByMeSection(
-                        currentUser = currentUser,
                         sharedByMe = viewModel.sharedByMe.collectAsState().value,
+                        currentUser = currentUser,
                         onEditClick = { onDrawingClick(it) },
-                        onDeleteClick = { cloudDrawing ->
-                            cloudDrawingToDelete = cloudDrawing
-                            showCloudDeleteDialog = true
+                        onDeleteClick = { drawing ->
+                            cloudDrawingToDelete = drawing
+                            showSharedDeleteDialog = true
                         }
                     )
                 }
-
                 item {
                     SharedWithMeSection(
                         currentUser = currentUser,
                         sharedWithMe = viewModel.sharedWithMe.collectAsState().value,
-                        onEditClick = { onDrawingClick(it) },
+                        onEditClick = { onDrawingClick(it) }
                     )
                 }
             }
@@ -376,7 +387,7 @@ fun CloudDrawingsSection(
     onDeleteClick: (CloudDrawing) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var isExpanded by remember { mutableStateOf(true) } // Default to expanded
+    var isExpanded by remember { mutableStateOf(true) }
 
     Column(modifier = modifier) {
         Row(
@@ -474,7 +485,7 @@ fun LocalDrawingsSection(
     onDeleteClick: (DrawingEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var isExpanded by remember { mutableStateOf(true) } // Default to expanded
+    var isExpanded by remember { mutableStateOf(true) }
 
     Column(modifier = modifier) {
         Row(
@@ -606,7 +617,6 @@ fun SharedByMeSection(
         ) {
             when {
                 currentUser == null -> {
-                    // User not signed in
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -630,7 +640,6 @@ fun SharedByMeSection(
                     }
                 }
                 sharedByMe.isEmpty() -> {
-                    // No shared drawings
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -662,7 +671,7 @@ fun SharedByMeSection(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(sharedByMe) { drawing ->
-                            CloudDrawingItem(
+                            SharedByMeDrawingItem(
                                 cloudDrawing = drawing,
                                 onEditClick = { onEditClick(drawing.name) },
                                 onDeleteClick = { onDeleteClick(drawing) }
@@ -756,12 +765,95 @@ fun SharedWithMeSection(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(sharedWithMe) { cloudDrawing ->
-                        CloudDrawingItem(
+                        SharedWithMeDrawingItem(
                             cloudDrawing = cloudDrawing,
-                            onEditClick = { onEditClick(cloudDrawing.name) },
-                            onDeleteClick = {} // Can't delete drawings shared with you
+                            onEditClick = { onEditClick(cloudDrawing.name) }
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SharedWithMeDrawingItem(cloudDrawing: CloudDrawing, onEditClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Default.Cloud,
+            contentDescription = "Cloud",
+            tint = Color.Blue,
+            modifier = Modifier.padding(end = 12.dp)
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = cloudDrawing.name,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "Shared by ${cloudDrawing.userEmail}",
+                fontSize = 12.sp,
+                color = Color.Gray
+            )
+        }
+        Button(onClick = onEditClick, modifier = Modifier.height(36.dp)) {
+            Text("Open")
+        }
+    }
+}
+
+@Composable
+fun SharedByMeDrawingItem(
+    cloudDrawing: CloudDrawing,
+    onEditClick: () -> Unit,
+    onDeleteClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFE3F2FD))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Default.Cloud,
+                contentDescription = "Cloud",
+                tint = Color.Blue,
+                modifier = Modifier.padding(end = 12.dp)
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = cloudDrawing.name,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Shared to ${cloudDrawing.userEmail}",
+                    fontSize = 12.sp,
+                    color = Color.Gray
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onEditClick, modifier = Modifier.height(36.dp)) {
+                    Text("Open")
+                }
+                Button(
+                    onClick = onDeleteClick,
+                    modifier = Modifier.height(36.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Red)
+                ) {
+                    Text("Delete")
                 }
             }
         }

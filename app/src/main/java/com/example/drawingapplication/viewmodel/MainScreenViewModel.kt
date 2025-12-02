@@ -195,6 +195,33 @@ class MainScreenViewModel(
             }
         }
     }
+
+    fun deleteSharedDrawing(cloudDrawing: CloudDrawing) {
+        viewModelScope.launch {
+            _isLoadingCloud.value = true
+            _cloudError.value = null
+
+            try {
+                val result = repository.deleteSharedDrawing(cloudDrawing.id)
+                if (result.isSuccess) {
+                    // Remove the deleted drawing from the local list
+                    _sharedByMe.value = _sharedByMe.value.filter { it.id != cloudDrawing.id }
+
+                    // Optionally, you may want to remove the local drawing as well
+                    val localDrawing = userDrawings.value.find { it.cloudDocumentId == cloudDrawing.id }
+                    localDrawing?.let {
+                        deleteDrawing(it)  // Delete the local copy if required
+                    }
+                } else {
+                    _cloudError.value = "Failed to delete shared drawing"
+                }
+            } catch (e: Exception) {
+                _cloudError.value = "Failed to delete shared drawing: ${e.message}"
+            } finally {
+                _isLoadingCloud.value = false
+            }
+        }
+    }
 }
 
 class MainScreenViewModelFactory(
