@@ -140,18 +140,24 @@ class FireBaseRepo {
         }
     }
 
+    //function to share drawing with another user directly through email
     suspend fun shareDrawingWithUser(
         bitmap: Bitmap,
         drawingName: String,
         recipientEmail: String
     ): Result<Unit> {
         return try {
+
+            //begin upload to cloud
             uploadState.value = DrawingUploadState(isUploading = true, progress = 0f)
+            //make sure user is authenticated
+
             val currentUser = auth.currentUser ?: throw Exception("User not authenticated.")
 
             val imageUrl = uploadImageToStorage(bitmap, drawingName)
             uploadState.value = DrawingUploadState(isUploading = true, progress = 0.5f)
 
+            //make data to share
             val shareData = hashMapOf(
                 "imageUrl" to imageUrl,
                 "senderId" to currentUser.uid,
@@ -160,6 +166,7 @@ class FireBaseRepo {
                 "timestamp" to System.currentTimeMillis()
             )
 
+            //add drawing to shared drawings
             firestore.collection("shared_drawings").add(shareData).await()
 
             uploadState.value = DrawingUploadState(isUploading = false, isSuccess = true)

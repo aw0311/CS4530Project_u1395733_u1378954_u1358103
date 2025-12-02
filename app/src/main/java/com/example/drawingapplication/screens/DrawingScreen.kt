@@ -249,11 +249,13 @@ fun DrawingScreen(viewModel: DrawingScreenViewModel, onEditPushed: () -> Unit, d
                         .weight(1f)
                 ) { Text("Share") }
 
+                //import button
                 Button(
                     onClick = { importImageLauncher.launch("image/*") },
                     modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
                 ) { Text("Import") }
 
+                //cloud share button
                 Button(
                     onClick = {
                         if (canvasSizePx.width > 0) showShareUserDialog = true
@@ -741,6 +743,7 @@ fun DetectedObjectItem(detectedObject: DetectedObject) {
     }
 }
 
+//composable opened with "cloud share" button, asks for a email address to send to and is sent once confirmed
 @Composable
 fun ShareToUserDialog(
     onDismiss: () -> Unit,
